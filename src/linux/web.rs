@@ -63,6 +63,15 @@ pub fn configurar(vista: &WebView, depuracion: bool) {
         // Caché de "atrás/adelante": inútil en una app de una sola página.
         ajustes.set_enable_page_cache(false);
         ajustes.set_enable_developer_extras(depuracion);
+        // Experimental: WebKit se presenta a WhatsApp como Safari de Mac, y
+        // WhatsApp no ofrece llamadas ahí. LITECHAT_USER_AGENT permite probar
+        // con otro navegador (p. ej. el de Chrome en Linux).
+        if let Ok(agente) = std::env::var("LITECHAT_USER_AGENT") {
+            if !agente.trim().is_empty() {
+                log!("user agent personalizado (LITECHAT_USER_AGENT)");
+                ajustes.set_user_agent(Some(agente.trim()));
+            }
+        }
     }
 
     if let Some(contexto) = vista.context() {
