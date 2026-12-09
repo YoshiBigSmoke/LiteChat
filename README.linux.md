@@ -73,7 +73,7 @@ nunca incluyen el contenido de las notificaciones.
 | `src/main.rs` | elige Windows o Linux al compilar |
 | `src/windows_app.rs` | `main.rs` original de Windows (sin cambios de lógica) |
 | `src/linux/mod.rs` | ventana, WebView, bandeja y bucle de eventos |
-| `src/linux/atajos.js` | atajos de teclado (Alt+↑/↓) que se inyectan en WhatsApp Web |
+| `src/atajos.js` | atajos de teclado (Alt+↑/↓) que se inyectan en WhatsApp Web (compartido con Windows) |
 | `src/linux/web.rs` | navegación, permisos y menú de WebKitGTK (+ pruebas de dominios) |
 | `src/linux/notificaciones.rs` | notificaciones por D-Bus (`org.freedesktop.Notifications`) |
 | `src/linux/bandeja.rs` | ícono de bandeja y punto de no leídos |

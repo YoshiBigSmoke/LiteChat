@@ -48,7 +48,7 @@ const ICON_PNG: &[u8] = include_bytes!("../../assets/litechat.png");
 
 /// Atajos de teclado dentro de WhatsApp (Alt+↑/↓ = chat anterior/siguiente).
 /// Vive en su propio archivo .js para leerlo y editarlo cómodo.
-const ATAJOS_JS: &str = include_str!("atajos.js");
+const ATAJOS_JS: &str = include_str!("../atajos.js");
 
 /// Solo en modo diagnóstico: cada 5 s manda a la terminal un resumen del
 /// estado (sin texto de la página: nunca imprime chats ni mensajes) y, la

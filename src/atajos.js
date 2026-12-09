@@ -1,11 +1,12 @@
 // Atajos de teclado de LiteChat. Se inyecta en web.whatsapp.com al cargar
-// (ver ATAJOS_JS en mod.rs).
+// (ver ATAJOS_JS en linux/mod.rs y CHAT_SHORTCUTS_JS en windows_app.rs).
 //
 //   Alt + ↓   abre el chat de abajo en la lista
 //   Alt + ↑   abre el chat de arriba
 //
 // No lee ni toca mensajes: busca las filas de la lista de chats y le da "clic"
 // a la que sigue, igual que harías con el mouse.
+// Lo usan las dos versiones (Linux y Windows).
 // (Alt + H/J/K/L no se puede: Hyprland los usa para mover el mouse.)
 (() => {
   // Lo cambia mod.rs: true solo con LITECHAT_DIAGNOSTICO=1.
