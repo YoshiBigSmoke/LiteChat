@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/litechat-demo.gif" width="820" alt="LiteChat starting up, messages arriving, switching chats, then the appearance panel changing themes and accent colours">
+  <img src="docs/litechat.gif" width="820" alt="LiteChat starting up, messages arriving, switching chats, then the appearance panel changing themes and accent colours">
 </p>
 
 <p align="center"><sub>Recorded with sample chats on a demo page (<a href="docs/demo.html"><code>docs/demo.html</code></a>) running LiteChat's real appearance code.</sub></p>
