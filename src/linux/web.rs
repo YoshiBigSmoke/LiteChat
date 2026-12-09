@@ -82,8 +82,50 @@ pub fn configurar(vista: &WebView, depuracion: bool) {
     }
 
     politica_de_navegacion(vista);
-    permisos(vista);
+    permisos(vista, None);
     menu_contextual(vista, depuracion);
+    ventanas_de_llamada(vista, depuracion);
+}
+
+/// WhatsApp abre las llamadas de voz/video en una ventana propia
+/// (window.open, a veces en blanco y la llena por script). Se permite solo si
+/// la pide WhatsApp y apunta a WhatsApp; cualquier otra cosa va al navegador.
+/// Equivale al with_new_window_req_handler de la versión de Windows (v0.2.2).
+fn ventanas_de_llamada(vista: &WebView, depuracion: bool) {
+    vista.connect_create(move |abridor, accion| {
+        let url = accion
+            .request()
+            .and_then(|r| r.uri())
+            .map(|u| u.to_string())
+            .unwrap_or_default();
+        if !es_whatsapp(abridor) || !(url.is_empty() || es_interna(&url)) {
+            if accion.is_user_gesture() && !url.is_empty() {
+                abrir_fuera(&url);
+            }
+            return None; // sin ventana nueva
+        }
+        log!("WhatsApp abrió una ventana propia (llamada)");
+
+        // Vista "relacionada": comparte sesión y proceso con la principal.
+        let nueva = WebView::with_related_view(abridor);
+        if let Some(ajustes) = WebViewExt::settings(abridor) {
+            nueva.set_settings(&ajustes);
+        }
+        politica_de_navegacion(&nueva);
+        permisos(&nueva, Some(abridor.clone()));
+        menu_contextual(&nueva, depuracion);
+        // A propósito sin connect_create: una llamada no puede abrir más ventanas.
+
+        let ventana = gtk::Window::new(gtk::WindowType::Toplevel);
+        ventana.set_title("LiteChat");
+        ventana.set_default_size(480, 720);
+        ventana.add(&nueva);
+        let v = ventana.clone();
+        nueva.connect_ready_to_show(move |_| v.show_all());
+        let v = ventana.clone();
+        nueva.connect_close(move |_| v.close()); // window.close() al colgar
+        Some(nueva.upcast())
+    });
 }
 
 /// Solo WhatsApp se carga dentro; los enlaces externos se abren afuera.
@@ -120,9 +162,13 @@ fn politica_de_navegacion(vista: &WebView) {
 
 /// Notificaciones, micrófono y cámara: solo para web.whatsapp.com
 /// (igual que la versión de Windows). Compartir pantalla y todo lo demás: no.
-fn permisos(vista: &WebView) {
-    vista.connect_permission_request(|vista, solicitud| {
-        let de_whatsapp = es_whatsapp(vista);
+/// `abridor`: en una ventana de llamada, la vista que la abrió; mientras la
+/// ventana sigue en blanco (about:blank) cuenta el origen de quien la abrió.
+fn permisos(vista: &WebView, abridor: Option<WebView>) {
+    vista.connect_permission_request(move |vista, solicitud| {
+        let en_blanco = vista.uri().is_none_or(|u| u.is_empty() || u == "about:blank");
+        let de_whatsapp =
+            es_whatsapp(vista) || (en_blanco && abridor.as_ref().is_some_and(es_whatsapp));
 
         if solicitud.is::<NotificationPermissionRequest>() {
             if de_whatsapp {
