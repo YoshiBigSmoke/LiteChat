@@ -1,6 +1,6 @@
 [package]
 name = "litechat"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 description = "Lightweight desktop client for WhatsApp Web (WebView2 on Windows, WebKitGTK on Linux)"
 license = "MIT"
