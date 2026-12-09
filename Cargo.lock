@@ -1135,8 +1135,10 @@ dependencies = [
 name = "litechat"
 version = "0.2.1"
 dependencies = [
+ "gtk",
  "tao",
  "tray-icon",
+ "webkit2gtk",
  "webview2-com",
  "windows",
  "windows-core",
