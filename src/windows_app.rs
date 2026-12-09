@@ -47,6 +47,10 @@ msEdgeTranslate,msShoppingTrigger,msEdgeCollections,AutofillServerCommunication 
 /// Alt+Up / Alt+Down open the previous / next chat (script shared with Linux).
 const CHAT_SHORTCUTS_JS: &str = include_str!("atajos.js");
 
+/// Appearance panel: themes, startup animation, fonts (Alt+T or the round
+/// button on the left edge). Shared with Linux; see the top of the .js.
+const APPEARANCE_JS: &str = include_str!("appearance.js");
+
 /// Clicking a WhatsApp notification brings the LiteChat window to the front.
 const NOTIFICATION_CLICK_JS: &str = r#"(() => {
   const Native = window.Notification;
@@ -262,6 +266,7 @@ pub fn main() -> wry::Result<()> {
             CHAT_SHORTCUTS_JS.replace("__DIAGNOSTICO__", "false"),
             true,
         )
+        .with_initialization_script_for_main_only(APPEARANCE_JS, true)
         .with_ipc_handler(move |req| {
             if req.body() == "show" {
                 let _ = ipc_proxy.send_event(UserEvent::Show);

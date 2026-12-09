@@ -50,6 +50,10 @@ const ICON_PNG: &[u8] = include_bytes!("../../assets/litechat.png");
 /// Vive en su propio archivo .js para leerlo y editarlo cómodo.
 const ATAJOS_JS: &str = include_str!("../atajos.js");
 
+/// Appearance panel: themes, startup animation, fonts (Alt+T or the round
+/// button on the left edge). Shared with Windows; see the top of the .js.
+const APPEARANCE_JS: &str = include_str!("../appearance.js");
+
 /// Solo en modo diagnóstico: cada 5 s manda a la terminal un resumen del
 /// estado (sin texto de la página: nunca imprime chats ni mensajes) y, la
 /// primera vez, lanza una notificación de prueba.
@@ -462,7 +466,8 @@ fn ejecutar(perfil: PathBuf, socket: PathBuf, oculto: bool) -> i32 {
         .with_initialization_script_for_main_only(
             ATAJOS_JS.replace("__DIAGNOSTICO__", if diagnostico { "true" } else { "false" }),
             true,
-        );
+        )
+        .with_initialization_script_for_main_only(APPEARANCE_JS, true);
     if diagnostico {
         log!("MODO DIAGNÓSTICO: resumen del estado cada 5 s + notificación de prueba");
         constructor = constructor
