@@ -123,6 +123,8 @@ Variables:
                            intento de sonar (y si funcionó) y manda una
                            notificación de prueba; no imprime tus chats
   LITECHAT_DEPURAR=1       activa el inspector web (clic derecho > Inspeccionar)
+  LITECHAT_WEBKIT=/ruta    usa esa copia de WebKitGTK (con WebRTC, para llamadas);
+                           LITECHAT_WEBKIT=0 fuerza el WebKit del sistema
 
 Datos y sesión: {}",
         env!("CARGO_PKG_VERSION"),
@@ -155,7 +157,55 @@ fn activado(var: &str) -> bool {
     std::env::var(var).is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
+/// Variable que marca que ya se relanzó con el WebKit alterno (y cuál).
+pub const WEBKIT_ACTIVO: &str = "LITECHAT_WEBKIT_ACTIVO";
+
+/// Carpeta de un WebKitGTK compilado con WebRTC (para llamadas), si existe.
+/// El WebKitGTK normal de las distros viene sin WebRTC; ver README.linux.md.
+///   LITECHAT_WEBKIT=/ruta   usa esa copia      LITECHAT_WEBKIT=0   no usa ninguna
+fn webkit_alterno() -> Option<PathBuf> {
+    let candidatos: Vec<PathBuf> = match std::env::var("LITECHAT_WEBKIT") {
+        Ok(v) if v == "0" || v.is_empty() => return None,
+        Ok(v) => vec![PathBuf::from(v)],
+        Err(_) => {
+            let mut c = Vec::new();
+            if let Some(casa) = std::env::var_os("HOME") {
+                c.push(PathBuf::from(casa).join(".local/opt/webkitgtk-webrtc"));
+            }
+            c.push(PathBuf::from("/opt/litechat-webkit"));
+            c
+        }
+    };
+    candidatos
+        .into_iter()
+        .find(|d| d.join("lib/libwebkit2gtk-4.1.so.0").exists())
+}
+
+/// Las librerías se eligen al arrancar el proceso, así que para usar el WebKit
+/// alterno LiteChat se relanza a sí mismo con LD_LIBRARY_PATH apuntando a él.
+/// Si algo falla, sigue con el WebKit del sistema.
+fn relanzar_con_webkit_alterno() {
+    use std::os::unix::process::CommandExt;
+    if std::env::var_os(WEBKIT_ACTIVO).is_some() {
+        return; // ya estamos en el proceso relanzado
+    }
+    let Some(dir) = webkit_alterno() else { return };
+    let Ok(yo) = std::env::current_exe() else { return };
+    let mut rutas = vec![dir.join("lib")];
+    if let Some(previas) = std::env::var_os("LD_LIBRARY_PATH") {
+        rutas.extend(std::env::split_paths(&previas));
+    }
+    let Ok(ld) = std::env::join_paths(rutas) else { return };
+    let error = std::process::Command::new(yo)
+        .args(std::env::args_os().skip(1))
+        .env("LD_LIBRARY_PATH", ld)
+        .env(WEBKIT_ACTIVO, &dir)
+        .exec(); // solo regresa si falló
+    log!("no pude usar el WebKit alterno de {} ({error}): sigo con el del sistema", dir.display());
+}
+
 pub fn main() -> i32 {
+    relanzar_con_webkit_alterno();
     if let Some(a) = std::env::args().nth(1) {
         match a.as_str() {
             "-h" | "--ayuda" | "--help" => {

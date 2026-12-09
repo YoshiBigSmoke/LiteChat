@@ -1,6 +1,9 @@
 //! Ajustes de WebKitGTK: navegación, permisos, menú contextual.
 //! Equivale a platform.rs (permisos y menú) + is_internal() de Windows.
 
+use std::cell::Cell;
+use std::time::{Duration, Instant};
+
 use gtk::gio;
 use gtk::prelude::*;
 use webkit2gtk::{
@@ -8,10 +11,15 @@ use webkit2gtk::{
     NavigationPolicyDecisionExt, NotificationPermissionRequest, PermissionRequestExt,
     PolicyDecisionExt, PolicyDecisionType, SecurityOrigin, SettingsExt, URIRequestExt,
     UserMediaPermissionRequest,
-    UserMediaPermissionRequestExt, WebContextExt, WebView, WebViewExt,
+    UserMediaPermissionRequestExt, WebContextExt, WebProcessTerminationReason, WebView,
+    WebViewExt,
 };
 
 use super::log;
+
+/// User agent de Chrome en Linux: solo se usa con el WebKit alterno (WebRTC).
+const AGENTE_CHROME: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 \
+(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
 
 /// Host de una URL ("https://web.whatsapp.com/x" -> "web.whatsapp.com").
 fn host(url: &str) -> &str {
@@ -63,13 +71,19 @@ pub fn configurar(vista: &WebView, depuracion: bool) {
         // Caché de "atrás/adelante": inútil en una app de una sola página.
         ajustes.set_enable_page_cache(false);
         ajustes.set_enable_developer_extras(depuracion);
-        // Experimental: WebKit se presenta a WhatsApp como Safari de Mac, y
-        // WhatsApp no ofrece llamadas ahí. LITECHAT_USER_AGENT permite probar
-        // con otro navegador (p. ej. el de Chrome en Linux).
-        if let Ok(agente) = std::env::var("LITECHAT_USER_AGENT") {
-            if !agente.trim().is_empty() {
+        // WebKit se presenta a WhatsApp como Safari de Mac, y ahí WhatsApp no
+        // ofrece llamadas. Con el WebKit alterno (que sí trae WebRTC) nos
+        // presentamos como Chrome en Linux. LITECHAT_USER_AGENT manda sobre todo.
+        match std::env::var("LITECHAT_USER_AGENT") {
+            Ok(agente) if !agente.trim().is_empty() => {
                 log!("user agent personalizado (LITECHAT_USER_AGENT)");
                 ajustes.set_user_agent(Some(agente.trim()));
+            }
+            _ => {
+                if let Some(dir) = std::env::var_os(super::WEBKIT_ACTIVO) {
+                    log!("WebKit alterno con WebRTC: {}", dir.to_string_lossy());
+                    ajustes.set_user_agent(Some(AGENTE_CHROME));
+                }
             }
         }
     }
@@ -94,6 +108,7 @@ pub fn configurar(vista: &WebView, depuracion: bool) {
     permisos(vista, None);
     menu_contextual(vista, depuracion);
     ventanas_de_llamada(vista, depuracion);
+    recuperar_si_se_cae(vista);
 }
 
 /// WhatsApp abre las llamadas de voz/video en una ventana propia
@@ -134,6 +149,29 @@ fn ventanas_de_llamada(vista: &WebView, depuracion: bool) {
         let v = ventana.clone();
         nueva.connect_close(move |_| v.close()); // window.close() al colgar
         Some(nueva.upcast())
+    });
+}
+
+/// Si el proceso web de WebKit se cae (pasa a veces con videos o descargas),
+/// la ventana se queda congelada o en blanco. Se recarga sola WhatsApp Web;
+/// como mucho una vez cada 15 s para no entrar en un ciclo de caídas.
+fn recuperar_si_se_cae(vista: &WebView) {
+    let ultima = Cell::new(None::<Instant>);
+    vista.connect_web_process_terminated(move |vista, razon| {
+        let motivo = match razon {
+            WebProcessTerminationReason::Crashed => "se cayó",
+            WebProcessTerminationReason::ExceededMemoryLimit => "pasó el límite de memoria",
+            WebProcessTerminationReason::TerminatedByApi => "lo cerró la app",
+            _ => "motivo desconocido",
+        };
+        let reciente = ultima.get().is_some_and(|t| t.elapsed() < Duration::from_secs(15));
+        if reciente {
+            log!("el proceso web terminó otra vez ({motivo}): no recargo (usa litechat --recargar)");
+            return;
+        }
+        log!("el proceso web terminó ({motivo}): recargando WhatsApp Web");
+        ultima.set(Some(Instant::now()));
+        vista.reload();
     });
 }
 
