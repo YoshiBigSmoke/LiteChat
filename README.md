@@ -159,6 +159,10 @@ cargo check --target x86_64-pc-windows-gnu   # from Linux: confirms the Windows 
 
 On Windows, extra WebView2 flags can be tried without rebuilding through the `LITECHAT_EXTRA_ARGS` environment variable.
 
+## Ideas welcome
+
+LiteChat is meant to be a more thoughtful way to use WhatsApp on the desktop, and it is still young. If you have an idea, a theme you would like, or something that feels off, [open an issue](https://github.com/YoshiBigSmoke/LiteChat/issues). Creative suggestions are as welcome as bug reports.
+
 ## Disclaimer
 
 LiteChat is **not affiliated with WhatsApp or Meta**. It only displays the official `web.whatsapp.com` website and adds styling on top of it. It does not modify or intercept messages, which stay end-to-end encrypted, and it does not use unofficial WhatsApp libraries.
