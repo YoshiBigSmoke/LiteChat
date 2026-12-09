@@ -1,0 +1,144 @@
+<!doctype html>
+<!--
+  Sample page used to record docs/appearance.gif. It is NOT WhatsApp: it is a
+  plain chat layout with made-up chats that exposes the same hooks WhatsApp Web
+  does (the colour variables, #pane-side, #main, role="row"), so the real
+  src/appearance.js can be shown at work without publishing anyone's chats.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LiteChat demo</title>
+<style>
+  :root {
+    --WDS-surface-default: #161717; --WDS-surface-emphasized: #1d1f1f; --WDS-surface-elevated-default: #1d1f1f;
+    --WDS-surface-elevated-emphasized: #242626; --WDS-surface-highlight: rgba(255, 255, 255, .1);
+    --WDS-components-surface-nav-bar: #1d1f1f; --WDS-components-active-list-row: rgba(255, 255, 255, .1);
+    --WDS-content-default: #fafafa; --WDS-content-default-RGB: 250, 250, 250; --WDS-content-deemphasized: rgba(255, 255, 255, .6);
+    --WDS-content-on-accent: #0a0a0a; --WDS-accent: #21c063; --WDS-accent-RGB: 33, 192, 99;
+    --WDS-lines-divider: rgba(255, 255, 255, .1);
+    --WDS-systems-bubble-surface-incoming: #242626; --WDS-systems-bubble-surface-outgoing: #144d37;
+    --WDS-systems-chat-background-wallpaper: #161717; --WDS-systems-chat-surface-composer: #242626;
+    --unread-badge: #21c063;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.35 system-ui, sans-serif; color: var(--WDS-content-default); background: var(--WDS-surface-default); overflow: hidden; }
+  button { border: 0; background: none; color: inherit; font: inherit; padding: 0; cursor: pointer; }
+  #app { display: flex; height: 100%; }
+  #app > header { width: 64px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; background: var(--WDS-components-surface-nav-bar); border-right: 1px solid var(--WDS-lines-divider); }
+  #app > header button { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--WDS-content-deemphasized); }
+  #app > header button.on { background: var(--WDS-surface-highlight); color: var(--WDS-content-default); }
+  #app > header svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #app > header .grow { flex: 1; }
+  #side { width: 340px; flex: none; display: flex; flex-direction: column; background: var(--WDS-surface-default); border-right: 1px solid var(--WDS-lines-divider); }
+  #side h1 { margin: 0; padding: 16px 18px 10px; font-size: 21px; }
+  .search { margin: 0 14px 10px; padding: 9px 14px; border-radius: 999px; background: var(--WDS-surface-elevated-emphasized); color: var(--WDS-content-deemphasized); }
+  #pane-side { flex: 1; overflow: hidden; }
+  [role="grid"] { padding: 0 6px; }
+  #pane-side [role="row"] { border-radius: 12px; }
+  #pane-side [role="row"][aria-selected="true"] { background: var(--WDS-components-active-list-row); }
+  [role="gridcell"] { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+  .avatar { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 600; color: #fff; }
+  .who { flex: 1; min-width: 0; }
+  .who b { display: block; font-weight: 500; font-size: 15px; }
+  .who span { display: block; color: var(--WDS-content-deemphasized); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta { display: grid; justify-items: end; gap: 5px; font-size: 12px; color: var(--WDS-content-deemphasized); }
+  .badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; font-weight: 600; background: var(--unread-badge); color: var(--WDS-content-on-accent); }
+  .unread .meta time { color: var(--unread-badge); }
+  #main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--WDS-systems-chat-background-wallpaper); }
+  #main > header { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: var(--WDS-surface-default); border-bottom: 1px solid var(--WDS-lines-divider); }
+  #main > header .avatar { width: 40px; height: 40px; }
+  #main > header small { display: block; color: var(--WDS-content-deemphasized); }
+  .messages { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 18px 7%; overflow: hidden; }
+  #main [role="row"] { display: flex; }
+  #main [role="row"].out { justify-content: flex-end; }
+  .bubble { max-width: 68%; padding: 7px 11px 8px; border-radius: 14px; background: var(--WDS-systems-bubble-surface-incoming); box-shadow: 0 1px 1px rgba(0, 0, 0, .15); }
+  .out .bubble { background: var(--WDS-systems-bubble-surface-outgoing); }
+  .bubble time { float: right; margin: 6px 0 -3px 12px; font-size: 11px; color: var(--WDS-content-deemphasized); }
+  footer { display: flex; align-items: center; gap: 10px; padding: 10px 16px 14px; }
+  footer .box { flex: 1; padding: 11px 16px; border-radius: 999px; background: var(--WDS-systems-chat-surface-composer); color: var(--WDS-content-deemphasized); }
+  footer button { width: 42px; height: 42px; border-radius: 50%; background: var(--WDS-accent); color: var(--WDS-content-on-accent); font-size: 18px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(() => {
+  const CHATS = [
+    { name: 'Maya', colour: '#c15add', time: '10:42', unread: 2, messages: [
+      ['in', 'Are we still on for Saturday?'], ['out', 'Yes! I booked the table for 8'], ['in', 'Perfect. I\'ll bring the cake 🎂'],
+      ['out', 'You are the best'], ['in', 'See you there!'] ] },
+    { name: 'Weekend hike', colour: '#0f9d76', time: '10:15', unread: 5, messages: [
+      ['in', 'Leo: trail map is in the group files'], ['in', 'Sam: forecast says sun all day'], ['out', 'I can drive, I have room for three'],
+      ['in', 'Leo: count me in'], ['in', 'Sam: leaving at 7 sharp, no excuses'] ] },
+    { name: 'Leo', colour: '#3f7fe0', time: '09:58', unread: 0, messages: [
+      ['out', 'Did the build pass?'], ['in', 'Green on the first try'], ['out', 'No way'], ['in', 'I took a screenshot as proof'] ] },
+    { name: 'Mom', colour: '#e0703f', time: 'Yesterday', unread: 0, messages: [
+      ['in', 'Call me when you get home'], ['out', 'Just got in, calling in five'], ['in', 'Dinner is on Sunday, do not forget'] ] },
+    { name: 'Book club', colour: '#d9a520', time: 'Yesterday', unread: 0, messages: [
+      ['in', 'Ana: chapter 12 destroyed me'], ['out', 'No spoilers, I am on 9!'], ['in', 'Ana: read faster then'] ] },
+    { name: 'Sam', colour: '#7a6ff0', time: 'Monday', unread: 0, messages: [
+      ['in', 'Lunch tomorrow?'], ['out', 'Sure, the usual place'], ['in', '12:30 works'] ] },
+    { name: 'Nora', colour: '#d94f6a', time: 'Monday', unread: 0, messages: [
+      ['out', 'Thanks for the notes!'], ['in', 'Anytime'] ] },
+  ];
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+  const icon = (d) => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+  const avatar = (c) => { const a = el('div', 'avatar', c.name[0]); a.style.background = c.colour; return a; };
+  const app = document.querySelector('#app');
+  let current = -1;
+
+  function row(kind, text, time) {
+    const r = el('div', kind); r.setAttribute('role', 'row');
+    const b = el('div', 'bubble', text); b.append(el('time', '', time)); r.append(b); return r;
+  }
+
+  function open(i) {
+    current = i;
+    const c = CHATS[i]; c.unread = 0;
+    document.querySelectorAll('#pane-side [role="row"]').forEach((r, n) => {
+      r.setAttribute('aria-selected', String(n === i));
+      if (n === i) { r.classList.remove('unread'); const b = r.querySelector('.badge'); if (b) b.remove(); }
+    });
+    let main = document.querySelector('#main');
+    if (!main) { main = el('div'); main.id = 'main'; app.append(main); }
+    main.textContent = '';
+    const head = el('header'); const who = el('div'); who.append(el('b', '', c.name), el('small', '', 'online'));
+    head.append(avatar(c), who);
+    const list = el('div', 'messages'); list.setAttribute('data-scrolltracepolicy', 'demo');
+    c.messages.forEach(([kind, text], n) => list.append(row(kind, text, `10:${String(20 + n * 3).padStart(2, '0')}`)));
+    const foot = el('footer'); foot.append(el('div', 'box', 'Type a message'), el('button', '', '➤'));
+    main.append(head, list, foot);
+  }
+
+  // Used by the recording script.
+  window.demo = {
+    open: (i) => document.querySelectorAll('#pane-side [role="row"]')[i].click(),
+    say: (kind, text) => document.querySelector('#main .messages').append(row(kind, text, '10:44')),
+  };
+
+  // Drawn a moment after load, like a real web app.
+  setTimeout(() => {
+    const rail = el('header');
+    rail.innerHTML = ['M4 5h16v11H9l-5 4z', 'M12 3a9 9 0 1 0 9 9M12 8v4l3 2', 'M4 7h16M4 12h16M4 17h10', 'M7 8a3 3 0 1 0 0-.1M17 8a3 3 0 1 0 0-.1M2 20c0-4 10-4 10 0M12 20c0-4 10-4 10 0']
+      .map((d, i) => `<button class="${i ? '' : 'on'}">${icon(d)}</button>`).join('') + '<div class="grow"></div>' +
+      `<button>${icon('M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 3v3M12 18v3M3 12h3M18 12h3')}</button><button><div class="avatar" style="width:30px;height:30px;background:#4b6fd6;font-size:13px">Y</div></button>`;
+    const side = el('div'); side.id = 'side';
+    const pane = el('div'); pane.id = 'pane-side';
+    const grid = el('div'); grid.setAttribute('role', 'grid');
+    CHATS.forEach((c, i) => {
+      const r = el('div', c.unread ? 'unread' : ''); r.setAttribute('role', 'row');
+      const cell = el('div'); cell.setAttribute('role', 'gridcell');
+      const who = el('div', 'who'); who.append(el('b', '', c.name), el('span', '', c.messages[c.messages.length - 1][1]));
+      const meta = el('div', 'meta'); meta.append(el('time', '', c.time)); if (c.unread) meta.append(el('div', 'badge', String(c.unread)));
+      cell.append(avatar(c), who, meta); r.append(cell); r.addEventListener('click', () => open(i)); grid.append(r);
+    });
+    pane.append(grid); side.append(el('h1', '', 'Chats'), el('div', 'search', 'Search'), pane);
+    app.append(rail, side);
+    open(2);
+  }, 400);
+})();
+</script>
+</body>
+</html>

@@ -17,8 +17,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/appearance.gif" width="800" alt="LiteChat starting up, then the appearance panel switching between themes, accent colours and startup animations">
+  <img src="docs/appearance.gif" width="820" alt="LiteChat starting up, messages arriving, switching chats, then the appearance panel changing themes and accent colours">
 </p>
+
+<p align="center"><sub>Recorded with sample chats on a demo page (<a href="docs/demo.html"><code>docs/demo.html</code></a>) running LiteChat's real appearance code.</sub></p>
 
 ---
 
@@ -44,7 +46,7 @@ This is a fork of [Casellus/LiteChat](https://github.com/Casellus/LiteChat), whi
 Click the palette icon in WhatsApp's side bar, or press <kbd>Alt</kbd> + <kbd>T</kbd>.
 
 <p align="center">
-  <img src="docs/themes.png" width="860" alt="The appearance panel in the Midnight, Everforest, Dracula and Neon themes">
+  <img src="docs/themes.png" width="860" alt="The Everforest, Dracula, Neon and Sakura themes, with the appearance panel open">
 </p>
 
 | | |
