@@ -55,6 +55,11 @@ La primera vez escaneas el QR con tu teléfono; la sesión queda en
 - **Autoarranque:** no hay casilla en el menú; usa tu compositor
   (en Hyprland: ejecutar `litechat --oculto` al iniciar).
 - **Ventana:** el "class" en Hyprland es `litechat` (para reglas de ventana).
+- **Llamadas de voz/video: no funcionan (todavía).** WhatsApp muestra los botones en
+  gris o dice "Your browser doesn't support calling". No es el user agent: probado en
+  Arch con `webkit2gtk-4.1` 2.54.4, la página no tiene `RTCPeerConnection` (WebRTC) ni
+  activando `enable-webrtc`, y sin eso WhatsApp no puede llamar. Las notas de voz sí
+  funcionan (usan el micrófono, no WebRTC).
 
 ## Diagnóstico
 
