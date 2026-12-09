@@ -95,7 +95,7 @@ Rust 1.85 or newer is needed. If your distro ships an older one, install it from
 ```bash
 git clone https://github.com/YoshiBigSmoke/LiteChat.git
 cd LiteChat
-scripts/instalar-linux.sh
+scripts/install-linux.sh
 ```
 
 **3. Open it**
@@ -106,13 +106,19 @@ Good to know:
 
 - The tray icon needs a bar that shows tray icons (in waybar, the `"tray"` module). Without one, closing the window quits LiteChat instead of hiding it.
 - `litechat --help` lists the command-line options (show/hide for a keyboard shortcut, start hidden, reload, quit).
-- To uninstall: `scripts/desinstalar-linux.sh`. Add `--borrar-datos` to also remove the session.
+- To uninstall: `scripts/uninstall-linux.sh`. Add `--delete-data` to also remove the session.
 
 More detail in [README.linux.md](README.linux.md).
 
 ### Calls on Linux
 
-The WebKitGTK that distros ship is built without WebRTC, so WhatsApp greys out the call buttons. LiteChat can use a WebKitGTK built with WebRTC plus a patched GStreamer plugin, installed separately under `~/.local/opt` without touching the system. The two build scripts are in `scripts/llamadas-linux/` and the full explanation is in [README.linux.md](README.linux.md). Voice calls are tested on Arch Linux.
+The WebKitGTK that distros ship is built without WebRTC, so WhatsApp greys out the call buttons. LiteChat can use a WebKitGTK built with WebRTC plus a patched GStreamer plugin, kept in their own directory without touching the system. There are three ways to get them, so nobody has to compile WebKitGTK:
+
+- **Flatpak** (any distro): `LiteChat.flatpak` from the [releases](https://github.com/YoshiBigSmoke/LiteChat/releases) bundles both.
+- **Arch Linux**: a prebuilt bundle in the same releases, unpacked into `/opt/litechat-webkit`.
+- **Build them yourself** with the two scripts in `scripts/linux-calls/`.
+
+The full explanation is in [README.linux.md](README.linux.md#voice-and-video-calls). Voice calls are tested on Arch Linux with the build-it-yourself route.
 
 ## Install on Windows
 

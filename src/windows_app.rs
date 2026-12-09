@@ -1,6 +1,6 @@
 // LiteChat: a lightweight desktop client for WhatsApp Web.
 // Uses WebView2 (already part of Windows) instead of bundling a whole browser.
-// (Código original de Windows; solo cambió `mod` -> `use crate::` y `pub fn main`.)
+// (Original Windows code; only `mod` -> `use crate::` and `pub fn main` changed.)
 
 use crate::{platform, toast};
 

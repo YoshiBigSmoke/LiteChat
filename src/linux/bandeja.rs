@@ -1,7 +1,7 @@
-//! Ícono en la bandeja del sistema (StatusNotifierItem: waybar, KDE, etc.).
+//! System tray icon (StatusNotifierItem: waybar, KDE, etc.).
 //!
-//! En Linux, AppIndicator no avisa de clics sobre el ícono: todo va por el
-//! menú (clic izquierdo o derecho lo abre, según tu barra).
+//! On Linux, AppIndicator does not report clicks on the icon: everything goes
+//! through the menu (left or right click opens it, depending on your bar).
 
 use gtk::gio;
 use gtk::glib;
@@ -24,8 +24,8 @@ pub struct Bandeja {
     no_leidos: u32,
 }
 
-/// ¿Hay una barra escuchando íconos de bandeja? Sin ella, el ícono no se
-/// vería y ocultar la ventana la dejaría "perdida".
+/// Is a bar listening for tray icons? Without one the icon would not be
+/// visible, and hiding the window would leave it "lost".
 pub fn hay_host() -> bool {
     let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, None::<&gio::Cancellable>) else {
         return false;
@@ -49,9 +49,9 @@ pub fn hay_host() -> bool {
 impl Bandeja {
     pub fn crear() -> Option<Self> {
         let menu = Menu::new();
-        let alternar = MenuItem::new(format!("Mostrar / ocultar {APP_NAME}"), true, None);
-        let recargar = MenuItem::new("Recargar", true, None);
-        let salir = MenuItem::new("Salir", true, None);
+        let alternar = MenuItem::new(format!("Show / hide {APP_NAME}"), true, None);
+        let recargar = MenuItem::new("Reload", true, None);
+        let salir = MenuItem::new("Quit", true, None);
         menu.append_items(&[&alternar, &recargar, &PredefinedMenuItem::separator(), &salir])
             .ok()?;
 
@@ -61,7 +61,7 @@ impl Bandeja {
             .with_icon(icono_con_punto(0)?)
             .with_menu(Box::new(menu))
             .build()
-            .map_err(|e| log!("no se pudo crear el ícono de bandeja: {e}"))
+            .map_err(|e| log!("could not create the tray icon: {e}"))
             .ok()?;
 
         Some(Self {
@@ -85,11 +85,11 @@ impl Bandeja {
         }
     }
 
-    /// Punto rojo en el ícono mientras haya chats sin leer.
+    /// Red dot on the icon while there are unread chats.
     pub fn set_no_leidos(&mut self, n: u32) {
         if (n > 0) == (self.no_leidos > 0) {
             self.no_leidos = n;
-            return; // el ícono no cambia (solo cambia el número)
+            return; // the icon stays the same (only the count changes)
         }
         self.no_leidos = n;
         if let Some(icono) = icono_con_punto(n) {
@@ -107,7 +107,7 @@ fn icono_con_punto(no_leidos: u32) -> Option<Icon> {
     Icon::from_rgba(px, ICON_SIZE, ICON_SIZE).ok()
 }
 
-/// Círculo rojo con borde suavizado, mezclado sobre el ícono (RGBA).
+/// Red circle with an anti-aliased edge, blended over the icon (RGBA).
 fn punto_rojo(px: &mut [u8], tam: u32, cx: f32, cy: f32, r: f32) {
     const ROJO: [f32; 3] = [229.0, 57.0, 53.0];
     for y in 0..tam {

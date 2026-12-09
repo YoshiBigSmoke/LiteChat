@@ -1,126 +1,173 @@
-# LiteChat en Linux
+# LiteChat on Linux
 
-Port de [LiteChat](https://github.com/Casellus/LiteChat) (Windows / WebView2) a Linux con
-**WebKitGTK**, el motor web que ya trae el sistema. Abre el **WhatsApp Web oficial**
-(`web.whatsapp.com`) en una ventana nativa. No usa librerías no oficiales de WhatsApp ni
-intercepta mensajes: es la misma web que abrirías en un navegador, con cifrado de extremo a extremo.
+A port of [LiteChat](https://github.com/Casellus/LiteChat) (Windows / WebView2) to Linux
+using **WebKitGTK**, the web engine the system already has. It opens the **official
+WhatsApp Web** (`web.whatsapp.com`) in a native window. It uses no unofficial WhatsApp
+libraries and intercepts no messages: it is the same site you would open in a browser,
+end-to-end encrypted.
 
-Rama `linux` al día con la v0.2.2 del repo original (base auditada: `79e7a02`).
+The `linux` branch tracks v0.2.2 of the original repository.
 
-## Instalar
+## Install
+
+**Flatpak (any distro, calls included).** Download `LiteChat.flatpak` from the
+[releases](https://github.com/YoshiBigSmoke/LiteChat/releases) and:
 
 ```bash
-scripts/instalar-linux.sh          # compila (--locked) e instala en ~/.local, sin sudo
-scripts/desinstalar-linux.sh       # quita la app, conserva tu sesión
-scripts/desinstalar-linux.sh --borrar-datos   # también cierra la sesión en esta PC
+flatpak install --user LiteChat.flatpak
+flatpak run io.github.yoshibigsmoke.LiteChat
 ```
 
-Requisitos (Arch): `webkit2gtk-4.1 gtk3 libayatana-appindicator`, Rust 1.85+.
-Opcionales: `gst-libav` (algunos videos), `hunspell-es_mx` (ortografía en español).
+**From source (installs into `~/.local`, no sudo):**
 
-## Uso
+```bash
+scripts/install-linux.sh                  # builds (--locked) and installs
+scripts/uninstall-linux.sh                # removes the app, keeps your session
+scripts/uninstall-linux.sh --delete-data  # also logs this PC out of WhatsApp
+```
 
-| Comando | Qué hace |
+Requirements (Arch package names): `webkit2gtk-4.1 gtk3 libayatana-appindicator`, Rust 1.85+.
+Optional: `gst-libav` (some videos), a `hunspell` dictionary for spell checking.
+A source install does not have calls until you add the two pieces described in
+[Voice and video calls](#voice-and-video-calls).
+
+## Usage
+
+| Command | What it does |
 |---|---|
-| `litechat` | abre la app, o muestra la ventana si ya está abierta |
-| `litechat --alternar` | muestra/oculta (ideal para un atajo de Hyprland) |
-| `litechat --oculto` | arranca directo en la bandeja (autoarranque) |
-| `litechat --recargar` | recarga WhatsApp Web |
-| `litechat --salir` | cierra por completo |
-| `litechat --ayuda` | todas las opciones |
+| `litechat` | opens the app, or shows the window if it is already running |
+| `litechat --toggle` | shows/hides the window (handy for a compositor key binding) |
+| `litechat --hidden` | starts directly in the tray (autostart) |
+| `litechat --reload` | reloads WhatsApp Web |
+| `litechat --quit` | quits completely |
+| `litechat --help` | every option |
 
-Dentro de la ventana: **Alt + ↓ / Alt + ↑** abre el chat siguiente / anterior de la lista,
-sin mouse (Alt + H/J/K/L no, porque Hyprland los usa para mover el mouse).
+Inside the window, **Alt + ↓ / Alt + ↑** opens the next / previous chat in the list,
+no mouse needed.
 
-La primera vez escaneas el QR con tu teléfono; la sesión queda en
-`~/.local/share/litechat` (carpeta 0700) y no vuelve a pedirlo.
+The first time you scan the QR code with your phone; the session is kept in
+`~/.local/share/litechat` (a 0700 directory) and it will not ask again.
 
-## Qué hace igual que en Windows
+## Same as on Windows
 
-- Notificaciones nativas (dunst/mako) con permiso ya concedido a WhatsApp; clic en
-  la notificación → abre la ventana en ese chat; al leer el chat, la notificación se quita.
-- Contador de no leídos en el título: `(3) LiteChat`, y punto rojo en el ícono de bandeja.
-- Instancia única: lanzarlo otra vez solo muestra la ventana.
-- Micrófono/cámara/notificaciones **solo** para `web.whatsapp.com`; compartir pantalla,
-  ubicación y demás se niegan.
-- Enlaces externos → tu navegador (solo si les diste clic tú).
-- Clic derecho sin opciones de navegador (atrás, recargar, abrir en ventana nueva).
-- Descargas a `~/Downloads` con aviso al terminar.
+- Native notifications (dunst, mako, GNOME, KDE) with the permission already granted to
+  WhatsApp; clicking one opens the window on that chat, and reading the chat clears it.
+- Unread counter in the title, `(3) LiteChat`, and a red dot on the tray icon.
+- Single instance: launching it again just shows the window.
+- Microphone, camera and notifications **only** for `web.whatsapp.com`; screen sharing,
+  location and everything else are denied.
+- External links open in your browser (only when you clicked them).
+- A context menu without browser entries (back, reload, open in new window).
+- Downloads go to `~/Downloads`, with a notification when they finish.
 
-## Diferencias en Linux
+## Linux differences
 
-- **Bandeja:** necesita una barra que muestre íconos (en waybar, el módulo `"tray"`).
-  Sin bandeja, cerrar la ventana cierra la app (para que no quede "perdida").
-  AppIndicator no avisa de clics en el ícono: todo va por su menú.
-- **Autoarranque:** no hay casilla en el menú; usa tu compositor
-  (en Hyprland: ejecutar `litechat --oculto` al iniciar).
-- **Ventana:** el "class" en Hyprland es `litechat` (para reglas de ventana).
-- **Llamadas de voz/video:** funcionan, pero necesitan dos piezas que las distros no
-  traen. Ver la sección siguiente.
+- **Tray:** it needs a bar that shows tray icons (in waybar, the `"tray"` module).
+  Without one, closing the window quits the app, so it never ends up "lost".
+  AppIndicator does not report clicks on the icon: everything goes through its menu.
+- **Autostart:** there is no checkbox in the menu; use your compositor or desktop
+  (run `litechat --hidden` at login).
+- **Window:** the window class is `litechat` (for compositor window rules).
+- **Calls:** they work, but need two pieces distros do not ship. See the next section.
 
-## Llamadas de voz y video
+## Voice and video calls
 
-Con el WebKitGTK normal de la distro WhatsApp muestra los botones de llamada en gris o
-dice "Your browser doesn't support calling". Son cuatro cosas, y LiteChat resuelve las
-dos últimas solo:
+With a distro's stock WebKitGTK, WhatsApp greys out the call buttons or says "Your
+browser doesn't support calling". There are four separate causes; LiteChat handles the
+last two by itself:
 
-| Qué falta | Por qué | Arreglo |
+| What is missing | Why | Fix |
 |---|---|---|
-| WebRTC (`RTCPeerConnection`) | WebKitGTK se compila con `ENABLE_WEB_RTC=OFF` por defecto | compilar WebKitGTK con WebRTC |
-| Credenciales de WhatsApp rechazadas | GStreamer (`webrtcbin`) no acepta el `=` de los tokens base64 que WhatsApp usa como `ice-ufrag`/`ice-pwd`; el otro teléfono suena pero la llamada se queda en "Connecting" | plugin `webrtc` de GStreamer con un parche de una condición |
-| `SharedArrayBuffer` | WebKitGTK no lo activa ni en páginas aisladas | LiteChat arranca con `JSC_useSharedArrayBuffer=1` |
-| Ventana de la llamada | WebKit la bloquea como popup | LiteChat deja abrir ventanas solo a WhatsApp |
+| WebRTC (`RTCPeerConnection`) | WebKitGTK is built with `ENABLE_WEB_RTC=OFF` by default | a WebKitGTK built with WebRTC |
+| WhatsApp's credentials are rejected | GStreamer's `webrtcbin` refuses the `=` in the base64 tokens WhatsApp uses as `ice-ufrag` / `ice-pwd`. The other phone rings, but the call stays on "Connecting" and then says "Your network may be blocking calls" | GStreamer's `webrtc` plugin with a [one-condition patch](scripts/linux-calls/ice-credentials-base64.patch) |
+| `SharedArrayBuffer` | WebKitGTK never enables it, not even on cross-origin-isolated pages | LiteChat starts with `JSC_useSharedArrayBuffer=1` |
+| The call window | WebKit blocks it as a popup | LiteChat lets WhatsApp, and only WhatsApp, open windows |
 
-Las dos primeras se instalan **aparte, sin sudo y sin tocar el sistema**, en
-`~/.local/opt/webkitgtk-webrtc`:
+The first two never touch your system: they live in their own directory and only
+LiteChat loads them. Pick one way to get them:
 
-```bash
-cd scripts/llamadas-linux
-./compilar-webkit.sh              # WebKitGTK 2.54.4 con WebRTC (~1.5 h, ~20 GB de disco durante el build)
-./compilar-plugin-gstreamer.sh    # plugin webrtc parchado (1 min)
-litechat --salir; litechat
-```
+**1. Flatpak.** Nothing to do; the Flatpak above already bundles both.
 
-Al arrancar, LiteChat detecta esa carpeta (o `/opt/litechat-webkit`) y se relanza usando
-esas librerías; el plugin parchado se carga con un registro de GStreamer propio
-(`~/.cache/litechat/`), así que ningún otro programa lo ve. `LITECHAT_WEBKIT=/otra/ruta`
-elige otra copia y `LITECHAT_WEBKIT=0` vuelve al WebKit del sistema.
-
-- **Probado en Arch Linux** (webkit2gtk-4.1 2.54.4, GStreamer 1.28.9): llamada de voz con
-  audio en ambos sentidos. En otras distros la causa debería ser la misma, pero cambian
-  los nombres de los paquetes de compilación y quizá alguna opción de cmake.
-- El plugin debe ser de la misma versión que tu GStreamer: vuelve a correr
-  `compilar-plugin-gstreamer.sh` cuando la distro lo actualice.
-- `LITECHAT_DIAGNOSTICO=1 litechat` imprime líneas `llamadas:` (qué exige WhatsApp y qué
-  hay) y `webrtc:` (cada paso de la conexión; solo estados, nunca IPs ni credenciales).
-- Opcional: el filtro de ruido del micrófono usa el elemento `audiornnoise` de GStreamer;
-  sin él la llamada funciona igual.
-
-## Diagnóstico
+**2. Arch Linux, prebuilt.** Download `litechat-webkit-webrtc-arch-x86_64.tar.zst` from
+the [releases](https://github.com/YoshiBigSmoke/LiteChat/releases) and unpack it; it
+only creates `/opt/litechat-webkit`:
 
 ```bash
-LITECHAT_DIAGNOSTICO=1 litechat   # estado cada 5 s (sesión, QR, permisos), cada intento de sonido + notificación de prueba
-LITECHAT_DEPURAR=1 litechat       # inspector web (clic derecho > Inspeccionar elemento)
+sudo tar -C / --zstd -xf litechat-webkit-webrtc-arch-x86_64.tar.zst
+litechat --quit; litechat
 ```
 
-El modo diagnóstico **no imprime texto de la página** (ni chats ni mensajes), y los logs
-nunca incluyen el contenido de las notificaciones.
+Arch is a rolling release: the patched plugin only loads with the GStreamer version it
+was built against (see `/opt/litechat-webkit/VERSIONS.txt`). After a GStreamer update,
+rebuild just the plugin, which takes a minute:
 
-## Código
+```bash
+sudo env LITECHAT_WEBKIT_PREFIX=/opt/litechat-webkit scripts/linux-calls/build-gstreamer-plugin.sh
+```
 
-| Archivo | Contenido |
+**3. Build it yourself (no sudo, installs into `~/.local/opt/webkitgtk-webrtc`):**
+
+```bash
+cd scripts/linux-calls
+./build-webkit.sh              # WebKitGTK 2.54.4 with WebRTC (about 1.5 h, 20 GB of disk while building)
+./build-gstreamer-plugin.sh    # the patched webrtc plugin (1 minute)
+litechat --quit; litechat
+```
+
+On startup LiteChat looks for `~/.local/opt/webkitgtk-webrtc`, then `/opt/litechat-webkit`,
+and re-executes itself with those libraries. The patched plugin is loaded with a private
+GStreamer registry (`~/.cache/litechat/`), so no other program sees it.
+`LITECHAT_WEBKIT=/some/path` picks another copy and `LITECHAT_WEBKIT=0` goes back to the
+system WebKitGTK.
+
+What has been tested, and what has not:
+
+- **Tested on Arch Linux** (webkit2gtk-4.1 2.54.4, GStreamer 1.28.9): a voice call with
+  audio in both directions, using the build-it-yourself route.
+- **The Flatpak** is checked up to the point where WhatsApp accepts it: it starts, shows
+  the QR code, loads its own WebKitGTK and the patched plugin, and reports
+  `RTCPeerConnection` and `SharedArrayBuffer`. A call from inside the Flatpak has not
+  been made yet. It has no tray icon yet, so closing the window quits it.
+- **The Arch bundle** is built and checksummed by CI from the same scripts; it has not
+  been installed on a second machine yet.
+- **Video calls are untested.**
+- The build scripts are written for Arch. On other distros the causes should be the
+  same, but build package names differ and a cmake option or two may need adjusting;
+  the Flatpak is the route meant for them.
+- `LITECHAT_DIAGNOSTICS=1 litechat` prints `calls:` lines (what WhatsApp requires and
+  what is there) and `webrtc:` lines (every step of the connection; states only, never
+  IP addresses or credentials).
+- Optional: microphone noise suppression uses GStreamer's `audiornnoise` element;
+  calls work without it.
+
+## Diagnostics
+
+```bash
+LITECHAT_DIAGNOSTICS=1 litechat   # state every 5 s (session, QR, permissions), every sound attempt, call steps, a test notification
+LITECHAT_DEBUG=1 litechat         # web inspector (right click > Inspect Element)
+```
+
+Diagnostics mode **never prints page text** (no chats, no messages), and logs never
+include the content of notifications.
+
+## Code
+
+| File | Contents |
 |---|---|
-| `src/main.rs` | elige Windows o Linux al compilar |
-| `src/windows_app.rs` | `main.rs` original de Windows (sin cambios de lógica) |
-| `src/linux/mod.rs` | ventana, WebView, bandeja y bucle de eventos |
-| `src/atajos.js` | atajos de teclado (Alt+↑/↓) que se inyectan en WhatsApp Web (compartido con Windows) |
-| `src/linux/web.rs` | navegación, permisos, ventana de llamada y menú de WebKitGTK (+ pruebas de dominios) |
-| `scripts/llamadas-linux/` | compilar WebKitGTK con WebRTC y el plugin de GStreamer parchado |
-| `src/linux/notificaciones.rs` | notificaciones por D-Bus (`org.freedesktop.Notifications`) |
-| `src/linux/bandeja.rs` | ícono de bandeja y punto de no leídos |
-| `src/linux/instancia.rs` | instancia única y órdenes por socket Unix en `$XDG_RUNTIME_DIR` |
+| `src/main.rs` | picks Windows or Linux at compile time |
+| `src/windows_app.rs` | the original Windows `main.rs` (no logic changes) |
+| `src/linux/mod.rs` | window, WebView, tray and event loop |
+| `src/atajos.js` | keyboard shortcuts (Alt+↑/↓) injected into WhatsApp Web (shared with Windows) |
+| `src/appearance.js` | appearance panel: themes, fonts, startup animation (shared with Windows) |
+| `src/linux/web.rs` | navigation, permissions, call window and context menu for WebKitGTK (+ domain tests) |
+| `src/linux/notificaciones.rs` | notifications over D-Bus (`org.freedesktop.Notifications`) |
+| `src/linux/bandeja.rs` | tray icon and unread dot |
+| `src/linux/instancia.rs` | single instance and commands over a Unix socket in `$XDG_RUNTIME_DIR` |
+| `scripts/linux-calls/` | build WebKitGTK with WebRTC and the patched GStreamer plugin |
+| `packaging/flatpak/` | Flatpak manifest (bundles both) |
+| `.github/workflows/linux-calls.yml` | builds the Arch bundle and the Flatpak, and publishes them on `linux-v*` tags |
 
 ```bash
-cargo test                                   # pruebas (dominios internos/externos, títulos)
-cargo check --target x86_64-pc-windows-gnu   # confirma que la versión de Windows sigue compilando
+cargo test                                   # tests (internal/external domains, titles)
+cargo check --target x86_64-pc-windows-gnu   # confirms the Windows build still compiles
 ```

@@ -1,5 +1,5 @@
-//! Ajustes de WebKitGTK: navegación, permisos, menú contextual.
-//! Equivale a platform.rs (permisos y menú) + is_internal() de Windows.
+//! WebKitGTK settings: navigation, permissions, context menu.
+//! Equivalent to platform.rs (permissions and menu) + is_internal() on Windows.
 
 use std::cell::Cell;
 use std::time::{Duration, Instant};
@@ -17,18 +17,18 @@ use webkit2gtk::{
 
 use super::log;
 
-/// Host de una URL ("https://web.whatsapp.com/x" -> "web.whatsapp.com").
+/// Host of a URL ("https://web.whatsapp.com/x" -> "web.whatsapp.com").
 fn host(url: &str) -> &str {
     url.split("://")
         .nth(1)
         .and_then(|resto| resto.split(['/', '?', '#']).next())
-        .map(|h| h.rsplit('@').next().unwrap_or(h)) // quita usuario:clave@
-        .map(|h| h.split(':').next().unwrap_or(h)) // quita :puerto
+        .map(|h| h.rsplit('@').next().unwrap_or(h)) // strip user:password@
+        .map(|h| h.split(':').next().unwrap_or(h)) // strip :port
         .unwrap_or("")
 }
 
-/// Dominios que se quedan dentro de la app; todo lo demás va al navegador.
-/// (Misma lista que is_internal() en la versión de Windows.)
+/// Domains that stay inside the app; everything else goes to the browser.
+/// (Same list as is_internal() in the Windows version.)
 pub fn es_interna(url: &str) -> bool {
     if url.starts_with("about:") || url.starts_with("blob:") || url.starts_with("data:") {
         return true;
@@ -40,60 +40,60 @@ pub fn es_interna(url: &str) -> bool {
     h == "whatsapp.com" || h.ends_with(".whatsapp.com") || h.ends_with(".whatsapp.net")
 }
 
-/// ¿La vista está mostrando WhatsApp Web? (para conceder permisos)
+/// Is the view showing WhatsApp Web? (used to grant permissions)
 fn es_whatsapp(vista: &WebView) -> bool {
     vista
         .uri()
         .is_some_and(|u| u.starts_with("https://") && host(&u) == "web.whatsapp.com")
 }
 
-/// Abre enlaces externos en tu navegador predeterminado (xdg-open).
+/// Opens external links in your default browser (xdg-open).
 fn abrir_fuera(url: &str) {
     if !(url.starts_with("https://") || url.starts_with("http://") || url.starts_with("mailto:")) {
-        log!("enlace con esquema no permitido, ignorado");
+        log!("link with a disallowed scheme, ignored");
         return;
     }
-    log!("abriendo enlace externo en el navegador: {}", host(url));
+    log!("opening external link in the browser: {}", host(url));
     if let Err(e) = gio::AppInfo::launch_default_for_uri(url, None::<&gio::AppLaunchContext>) {
-        log!("no se pudo abrir el enlace: {e}");
+        log!("could not open the link: {e}");
     }
 }
 
 pub fn configurar(vista: &WebView, depuracion: bool) {
     if let Some(ajustes) = WebViewExt::settings(vista) {
-        // Llamadas y notas de voz.
+        // Calls and voice notes.
         ajustes.set_enable_webrtc(true);
         ajustes.set_enable_media_stream(true);
-        // WhatsApp abre la pantalla de la llamada (colgar, silenciar) en una
-        // ventana propia, y lo hace un momento después del clic; sin esto
-        // WebKit la bloquea como "popup". ventanas_de_llamada() sigue
-        // dejando pasar solo las de WhatsApp.
+        // WhatsApp opens the call screen (hang up, mute) in its own window,
+        // and does so a moment after the click; without this WebKit blocks
+        // it as a "popup". ventanas_de_llamada() still only lets
+        // WhatsApp's own windows through.
         ajustes.set_javascript_can_open_windows_automatically(true);
-        // Caché de "atrás/adelante": inútil en una app de una sola página.
+        // Back/forward cache: useless in a single-page app.
         ajustes.set_enable_page_cache(false);
         ajustes.set_enable_developer_extras(depuracion);
-        // Con el WebKit alterno no se cambia el user agent: WebKit ya se
-        // presenta a whatsapp.com como Safari, y WhatsApp admite llamadas ahí.
-        // LITECHAT_USER_AGENT queda solo para experimentar.
+        // With the alternate WebKit the user agent is left alone: WebKit already
+        // presents itself to whatsapp.com as Safari, and WhatsApp allows calls there.
+        // LITECHAT_USER_AGENT is only there for experimenting.
         if let Ok(agente) = std::env::var("LITECHAT_USER_AGENT") {
             if !agente.trim().is_empty() {
-                log!("user agent personalizado (LITECHAT_USER_AGENT)");
+                log!("custom user agent (LITECHAT_USER_AGENT)");
                 ajustes.set_user_agent(Some(agente.trim()));
             }
         }
         if let Some(dir) = std::env::var_os(super::WEBKIT_ACTIVO) {
-            log!("WebKit alterno con WebRTC: {}", dir.to_string_lossy());
+            log!("alternate WebKit with WebRTC: {}", dir.to_string_lossy());
         }
     }
 
     if let Some(contexto) = vista.context() {
-        // Ortografía (necesita diccionarios: hunspell-es_mx, hunspell-en_us).
+        // Spell checking (needs dictionaries: hunspell-es_mx, hunspell-en_us).
         contexto.set_spell_checking_enabled(true);
         contexto.set_spell_checking_languages(&["es_MX", "es_ES", "en_US"]);
 
-        // Notificaciones ya concedidas a WhatsApp desde el arranque (como en
-        // Windows): si no, WhatsApp solo avisa tras darle clic a su banner.
-        // Se aplica ahora y cada vez que WebKit lance un proceso web nuevo.
+        // Notifications are granted to WhatsApp from startup (as on Windows):
+        // otherwise WhatsApp only notifies after you click its banner.
+        // Applied now and every time WebKit spawns a new web process.
         let conceder = |c: &webkit2gtk::WebContext| {
             let origen = SecurityOrigin::new("https", "web.whatsapp.com", 0);
             c.initialize_notification_permissions(&[&origen], &[]);
@@ -109,10 +109,10 @@ pub fn configurar(vista: &WebView, depuracion: bool) {
     recuperar_si_se_cae(vista);
 }
 
-/// WhatsApp abre las llamadas de voz/video en una ventana propia
-/// (window.open, a veces en blanco y la llena por script). Se permite solo si
-/// la pide WhatsApp y apunta a WhatsApp; cualquier otra cosa va al navegador.
-/// Equivale al with_new_window_req_handler de la versión de Windows (v0.2.2).
+/// WhatsApp opens voice/video calls in a window of its own (window.open,
+/// sometimes blank and then filled in by script). It is allowed only if
+/// WhatsApp asks for it and it points to WhatsApp; anything else goes to the browser.
+/// Equivalent to with_new_window_req_handler in the Windows version (v0.2.2).
 fn ventanas_de_llamada(vista: &WebView, depuracion: bool) {
     vista.connect_create(move |abridor, accion| {
         let url = accion
@@ -121,15 +121,15 @@ fn ventanas_de_llamada(vista: &WebView, depuracion: bool) {
             .map(|u| u.to_string())
             .unwrap_or_default();
         if !es_whatsapp(abridor) || !(url.is_empty() || es_interna(&url)) {
-            log!("ventana nueva rechazada (no es de WhatsApp): {}", host(&url));
+            log!("new window rejected (not from WhatsApp): {}", host(&url));
             if accion.is_user_gesture() && !url.is_empty() {
                 abrir_fuera(&url);
             }
-            return None; // sin ventana nueva
+            return None; // no new window
         }
-        log!("WhatsApp abrió una ventana propia (llamada)");
+        log!("WhatsApp opened a window of its own (call)");
 
-        // Vista "relacionada": comparte sesión y proceso con la principal.
+        // "Related" view: shares session and process with the main one.
         let nueva = WebView::with_related_view(abridor);
         if let Some(ajustes) = WebViewExt::settings(abridor) {
             nueva.set_settings(&ajustes);
@@ -137,7 +137,7 @@ fn ventanas_de_llamada(vista: &WebView, depuracion: bool) {
         politica_de_navegacion(&nueva);
         permisos(&nueva, Some(abridor.clone()));
         menu_contextual(&nueva, depuracion);
-        // A propósito sin connect_create: una llamada no puede abrir más ventanas.
+        // No connect_create on purpose: a call cannot open more windows.
 
         let ventana = gtk::Window::new(gtk::WindowType::Toplevel);
         ventana.set_title("LiteChat");
@@ -146,43 +146,43 @@ fn ventanas_de_llamada(vista: &WebView, depuracion: bool) {
         let v = ventana.clone();
         nueva.connect_ready_to_show(move |_| v.show_all());
         let v = ventana.clone();
-        nueva.connect_close(move |_| v.close()); // window.close() al colgar
+        nueva.connect_close(move |_| v.close()); // window.close() on hang up
         Some(nueva.upcast())
     });
 }
 
-/// Si el proceso web de WebKit se cae (pasa a veces con videos o descargas),
-/// la ventana se queda congelada o en blanco. Se recarga sola WhatsApp Web;
-/// como mucho una vez cada 15 s para no entrar en un ciclo de caídas.
+/// If WebKit's web process dies (it happens now and then with videos or
+/// downloads), the window is left frozen or blank. WhatsApp Web is reloaded
+/// automatically; at most once every 15 s to avoid a crash loop.
 fn recuperar_si_se_cae(vista: &WebView) {
     let ultima = Cell::new(None::<Instant>);
     vista.connect_web_process_terminated(move |vista, razon| {
         let motivo = match razon {
-            WebProcessTerminationReason::Crashed => "se cayó",
-            WebProcessTerminationReason::ExceededMemoryLimit => "pasó el límite de memoria",
-            WebProcessTerminationReason::TerminatedByApi => "lo cerró la app",
-            _ => "motivo desconocido",
+            WebProcessTerminationReason::Crashed => "crashed",
+            WebProcessTerminationReason::ExceededMemoryLimit => "exceeded the memory limit",
+            WebProcessTerminationReason::TerminatedByApi => "terminated by the app",
+            _ => "unknown reason",
         };
         let reciente = ultima.get().is_some_and(|t| t.elapsed() < Duration::from_secs(15));
         if reciente {
-            log!("el proceso web terminó otra vez ({motivo}): no recargo (usa litechat --recargar)");
+            log!("the web process ended again ({motivo}): not reloading (use litechat --reload)");
             return;
         }
-        log!("el proceso web terminó ({motivo}): recargando WhatsApp Web");
+        log!("the web process ended ({motivo}): reloading WhatsApp Web");
         ultima.set(Some(Instant::now()));
         vista.reload();
     });
 }
 
-/// Solo WhatsApp se carga dentro; los enlaces externos se abren afuera.
-/// Únicamente si los abriste tú (clic): una página no puede lanzar pestañas sola.
+/// Only WhatsApp loads inside; external links open outside.
+/// And only if you opened them (click): a page cannot launch tabs by itself.
 fn politica_de_navegacion(vista: &WebView) {
     vista.connect_decide_policy(|_, decision, tipo| {
         if !matches!(
             tipo,
             PolicyDecisionType::NavigationAction | PolicyDecisionType::NewWindowAction
         ) {
-            return false; // respuestas/descargas: comportamiento normal
+            return false; // responses/downloads: default behaviour
         }
         let Some(accion) = decision
             .downcast_ref::<NavigationPolicyDecision>()
@@ -193,23 +193,23 @@ fn politica_de_navegacion(vista: &WebView) {
         let Some(url) = accion.request().and_then(|r| r.uri()) else { return false };
 
         if tipo == PolicyDecisionType::NavigationAction && es_interna(&url) {
-            return false; // se carga normal dentro de la app
+            return false; // loads normally inside the app
         }
-        // Ventana nueva (target=_blank) o dominio externo: nunca dentro.
+        // New window (target=_blank) or external domain: never inside.
         decision.ignore();
         if accion.is_user_gesture() {
             abrir_fuera(&url);
         } else if tipo == PolicyDecisionType::NavigationAction {
-            log!("navegación bloqueada (sin clic del usuario) hacia {}", host(&url));
+            log!("navigation blocked (no user click) to {}", host(&url));
         }
         true
     });
 }
 
-/// Notificaciones, micrófono y cámara: solo para web.whatsapp.com
-/// (igual que la versión de Windows). Compartir pantalla y todo lo demás: no.
-/// `abridor`: en una ventana de llamada, la vista que la abrió; mientras la
-/// ventana sigue en blanco (about:blank) cuenta el origen de quien la abrió.
+/// Notifications, microphone and camera: only for web.whatsapp.com
+/// (same as the Windows version). Screen sharing and everything else: no.
+/// `abridor`: in a call window, the view that opened it; while the window is
+/// still blank (about:blank) the opener's origin is the one that counts.
 fn permisos(vista: &WebView, abridor: Option<WebView>) {
     vista.connect_permission_request(move |vista, solicitud| {
         let en_blanco = vista.uri().is_none_or(|u| u.is_empty() || u == "about:blank");
@@ -218,7 +218,7 @@ fn permisos(vista: &WebView, abridor: Option<WebView>) {
 
         if solicitud.is::<NotificationPermissionRequest>() {
             if de_whatsapp {
-                log!("permiso de notificaciones: concedido");
+                log!("notification permission: granted");
                 solicitud.allow();
             } else {
                 solicitud.deny();
@@ -227,7 +227,7 @@ fn permisos(vista: &WebView, abridor: Option<WebView>) {
         }
 
         if let Some(media) = solicitud.downcast_ref::<UserMediaPermissionRequest>() {
-            // La API de Rust no expone este chequeo; se llama directo a la de C.
+            // The Rust API does not expose this check; call the C one directly.
             let pantalla = unsafe {
                 webkit2gtk::ffi::webkit_user_media_permission_is_for_display_device(
                     media.as_ptr(),
@@ -237,30 +237,30 @@ fn permisos(vista: &WebView, abridor: Option<WebView>) {
             let video = media.is_for_video_device();
             if de_whatsapp && !pantalla && (audio || video) {
                 log!(
-                    "permiso de {}: concedido",
+                    "{} permission: granted",
                     match (audio, video) {
-                        (true, true) => "micrófono y cámara",
-                        (true, false) => "micrófono",
-                        _ => "cámara",
+                        (true, true) => "microphone and camera",
+                        (true, false) => "microphone",
+                        _ => "camera",
                     }
                 );
                 solicitud.allow();
             } else {
-                log!("permiso de medios denegado (pantalla={pantalla})");
+                log!("media permission denied (screen={pantalla})");
                 solicitud.deny();
             }
             return true;
         }
 
-        // Ubicación, bloqueo de puntero, DRM, etc.: no hacen falta.
-        log!("permiso '{}' denegado", solicitud.type_().name());
+        // Location, pointer lock, DRM, etc.: not needed.
+        log!("permission '{}' denied", solicitud.type_().name());
         solicitud.deny();
         true
     });
 }
 
-/// Quita del clic derecho lo que es de navegador (atrás, recargar, abrir en
-/// ventana nueva...). Copiar, pegar y ortografía se quedan.
+/// Removes browser-only entries from the right-click menu (back, reload,
+/// open in new window...). Copy, paste and spell checking stay.
 fn menu_contextual(vista: &WebView, depuracion: bool) {
     vista.connect_context_menu(move |_, menu, _, _| {
         for item in menu.items() {
@@ -282,7 +282,7 @@ fn menu_contextual(vista: &WebView, depuracion: bool) {
                 menu.remove(&item);
             }
         }
-        // Separadores sobrantes al inicio, al final o repetidos.
+        // Leftover separators at the start, at the end, or repeated.
         let mut previo_sep = true;
         let items = menu.items();
         for (i, item) in items.iter().enumerate() {
@@ -293,7 +293,7 @@ fn menu_contextual(vista: &WebView, depuracion: bool) {
             }
             previo_sep = es_sep;
         }
-        false // mostrar el menú (ya limpio)
+        false // show the (now cleaned up) menu
     });
 }
 
@@ -313,7 +313,7 @@ mod pruebas {
     #[test]
     fn dominios_externos_y_trampas() {
         assert!(!es_interna("https://google.com/"));
-        assert!(!es_interna("http://web.whatsapp.com/")); // sin TLS
+        assert!(!es_interna("http://web.whatsapp.com/")); // no TLS
         assert!(!es_interna("https://whatsapp.com.evil.io/"));
         assert!(!es_interna("https://evilwhatsapp.com/"));
         assert!(!es_interna("https://web.whatsapp.com@evil.io/"));

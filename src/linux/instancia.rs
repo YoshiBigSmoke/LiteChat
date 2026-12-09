@@ -1,9 +1,9 @@
-//! Instancia única + órdenes desde la terminal.
+//! Single instance + commands from the terminal.
 //!
-//! La primera instancia abre un socket Unix en $XDG_RUNTIME_DIR (carpeta
-//! privada del usuario, 0700). Si lanzas `litechat` otra vez, la nueva
-//! instancia se conecta, manda una orden ("mostrar", "alternar"...) y sale.
-//! Así un atajo de Hyprland puede hacer `litechat --alternar`.
+//! The first instance opens a Unix socket in $XDG_RUNTIME_DIR (the user's
+//! private directory, 0700). If you launch `litechat` again, the new instance
+//! connects, sends a command ("show", "toggle"...) and exits.
+//! That is how a Hyprland keybind can run `litechat --toggle`.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Write};
@@ -24,6 +24,9 @@ pub enum Orden {
 }
 
 impl Orden {
+    // Wire words sent over the socket. They stay in Spanish on purpose: they
+    // are the protocol, and a newly installed binary must still be able to
+    // command an older instance that is running (`litechat --quit` on upgrade).
     fn texto(self) -> &'static str {
         match self {
             Orden::Mostrar => "mostrar",
@@ -46,17 +49,27 @@ impl Orden {
     }
 }
 
-/// Socket en $XDG_RUNTIME_DIR; si no existe, dentro del perfil (también 0700).
-/// Nunca en /tmp: ahí otro usuario podría adelantarse a crearlo.
+/// Socket in $XDG_RUNTIME_DIR; if that is missing, inside the profile (also 0700).
+/// Never in /tmp: another user could get there first and create it.
+///
+/// Under Flatpak every run sees its own $XDG_RUNTIME_DIR; the only thing they
+/// share is the app/<id> subdirectory, so the socket goes there.
 pub fn ruta_socket(perfil: &Path) -> PathBuf {
-    match std::env::var_os("XDG_RUNTIME_DIR") {
-        Some(dir) if !dir.is_empty() => PathBuf::from(dir).join("litechat.sock"),
-        _ => perfil.join("litechat.sock"),
+    let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()) else {
+        return perfil.join("litechat.sock");
+    };
+    let dir = PathBuf::from(dir);
+    if let Some(id) = std::env::var_os("FLATPAK_ID").filter(|i| !i.is_empty()) {
+        let compartida = dir.join("app").join(id);
+        if compartida.is_dir() {
+            return compartida.join("litechat.sock");
+        }
     }
+    dir.join("litechat.sock")
 }
 
-/// Intenta mandar la orden a una instancia que ya está corriendo.
-/// Ok(true) = había una y la recibió; Ok(false) = no hay ninguna corriendo.
+/// Tries to send the command to an instance that is already running.
+/// Ok(true) = there was one and it got it; Ok(false) = none is running.
 pub fn enviar(socket: &Path, orden: Orden) -> io::Result<bool> {
     match UnixStream::connect(socket) {
         Ok(mut s) => {
@@ -64,7 +77,7 @@ pub fn enviar(socket: &Path, orden: Orden) -> io::Result<bool> {
             writeln!(s, "{}", orden.texto())?;
             Ok(true)
         }
-        // No existe el socket o quedó huérfano (la app se cerró de golpe).
+        // The socket does not exist or is stale (the app died abruptly).
         Err(e)
             if matches!(
                 e.kind(),
@@ -77,9 +90,9 @@ pub fn enviar(socket: &Path, orden: Orden) -> io::Result<bool> {
     }
 }
 
-/// Candado sobre el perfil: evita que dos WebKit abran la misma sesión
-/// (por ejemplo si dos instancias arrancan al mismo tiempo).
-/// Hay que mantener vivo el `File` mientras corra la app.
+/// Lock on the profile: keeps two WebKits from opening the same session
+/// (for example if two instances start at the same time).
+/// The `File` must be kept alive for as long as the app runs.
 pub fn bloquear_perfil(perfil: &Path) -> io::Result<File> {
     let candado = OpenOptions::new()
         .write(true)
@@ -89,19 +102,19 @@ pub fn bloquear_perfil(perfil: &Path) -> io::Result<File> {
         .open(perfil.join("perfil.lock"))?;
     candado
         .try_lock()
-        .map_err(|_| io::Error::other("el perfil ya está en uso por otra instancia de LiteChat"))?;
+        .map_err(|_| io::Error::other("the profile is already in use by another LiteChat instance"))?;
     Ok(candado)
 }
 
-/// Abre el socket y atiende órdenes en un hilo aparte.
-/// `al_recibir` se llama desde ese hilo: debe reenviar al hilo de la UI.
+/// Opens the socket and serves commands on a separate thread.
+/// `al_recibir` is called from that thread: it must forward to the UI thread.
 pub fn escuchar(socket: &Path, al_recibir: impl Fn(Orden) + Send + 'static) -> io::Result<()> {
-    // Si quedó un socket huérfano de una ejecución anterior, se borra
-    // (ya sabemos que nadie respondió en él y tenemos el candado del perfil).
+    // If a stale socket was left behind by a previous run, remove it
+    // (we already know nobody answered on it and we hold the profile lock).
     let _ = fs::remove_file(socket);
     let oyente = UnixListener::bind(socket)?;
     fs::set_permissions(socket, fs::Permissions::from_mode(0o600))?;
-    log!("socket de órdenes listo en {}", socket.display());
+    log!("command socket ready at {}", socket.display());
 
     std::thread::spawn(move || {
         for conexion in oyente.incoming() {
@@ -111,7 +124,7 @@ pub fn escuchar(socket: &Path, al_recibir: impl Fn(Orden) + Send + 'static) -> i
             if BufReader::new(conexion).read_line(&mut linea).is_ok() {
                 match Orden::desde_texto(&linea) {
                     Some(orden) => al_recibir(orden),
-                    None => log!("orden desconocida ignorada: {:?}", linea.trim()),
+                    None => log!("unknown command ignored: {:?}", linea.trim()),
                 }
             }
         }

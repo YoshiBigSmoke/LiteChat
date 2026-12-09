@@ -1,29 +1,29 @@
-// Atajos de teclado de LiteChat. Se inyecta en web.whatsapp.com al cargar
-// (ver ATAJOS_JS en linux/mod.rs y CHAT_SHORTCUTS_JS en windows_app.rs).
+// LiteChat keyboard shortcuts. Injected into web.whatsapp.com on load
+// (see ATAJOS_JS in linux/mod.rs and CHAT_SHORTCUTS_JS in windows_app.rs).
 //
-//   Alt + ↓   abre el chat de abajo en la lista
-//   Alt + ↑   abre el chat de arriba
+//   Alt + ↓   opens the chat below in the list
+//   Alt + ↑   opens the chat above
 //
-// No lee ni toca mensajes: busca las filas de la lista de chats y le da "clic"
-// a la que sigue, igual que harías con el mouse.
-// Lo usan las dos versiones (Linux y Windows).
-// (Alt + H/J/K/L no se puede: Hyprland los usa para mover el mouse.)
+// It neither reads nor touches messages: it finds the rows of the chat list
+// and "clicks" the next one, just as you would with the mouse.
+// Used by both versions (Linux and Windows).
+// (Alt + H/J/K/L is not an option: Hyprland uses them to move the mouse.)
 (() => {
-  // Lo cambia mod.rs: true solo con LITECHAT_DIAGNOSTICO=1.
+  // Set by mod.rs: true only with LITECHAT_DIAGNOSTICS=1.
   const DIAGNOSTICO = __DIAGNOSTICO__;
 
-  // En modo diagnóstico avisa a la terminal qué pasó. Solo números y
-  // estructura: nunca nombres de contactos ni mensajes.
+  // In diagnostics mode, tell the terminal what happened. Only numbers and
+  // structure: never contact names or messages.
   const reportar = (msg) => {
-    if (DIAGNOSTICO && window.ipc) window.ipc.postMessage(`atajos: ${msg}`);
+    if (DIAGNOSTICO && window.ipc) window.ipc.postMessage(`shortcuts: ${msg}`);
   };
 
   const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
 
-  // Filas de la lista de chats, de arriba abajo como se ven en pantalla.
-  // WhatsApp solo dibuja las que caben (más unas pocas) y las acomoda con
-  // transform, así que el orden en el DOM no sirve: se ordenan por posición.
-  // Prueba varios "role" por si WhatsApp cambia su HTML.
+  // Rows of the chat list, top to bottom as they appear on screen.
+  // WhatsApp only renders the ones that fit (plus a few) and positions them
+  // with transform, so DOM order is useless: they are sorted by position.
+  // Tries several "role" values in case WhatsApp changes its HTML.
   function filas() {
     const panel = document.querySelector('#pane-side');
     if (!panel) return [];
@@ -39,10 +39,10 @@
     return [];
   }
 
-  // Última fila que abrimos: respaldo por si WhatsApp no marca la abierta.
+  // Last row we opened: fallback in case WhatsApp does not mark the open one.
   let ultima = null;
 
-  // WhatsApp marca el chat abierto con aria-selected="true".
+  // WhatsApp marks the open chat with aria-selected="true".
   function indiceActual(lista) {
     const i = lista.findIndex(
       (f) =>
@@ -52,8 +52,9 @@
     return i >= 0 ? i : lista.indexOf(ultima);
   }
 
-  // Punto donde caería un clic real: el centro de la fila (el nombre, lejos de
-  // la foto, que abre los estados). Si algo lo tapa, la centra y reintenta.
+  // Point where a real click would land: the centre of the row (the name, away
+  // from the photo, which opens statuses). If something covers it, centre the
+  // row and retry.
   function puntoDeClic(fila) {
     for (const bloque of ['nearest', 'center']) {
       fila.scrollIntoView({ block: bloque });
@@ -61,7 +62,7 @@
       const x = r.left + r.width / 2;
       const y = r.top + r.height / 2;
       const el = document.elementFromPoint(x, y);
-      // Botoncitos dentro de la fila (silenciar, flechita del menú): esos no.
+      // Small buttons inside the row (mute, the menu arrow): not those.
       const boton = el && el.closest('button, [role="button"]');
       const botonChico =
         boton && fila.contains(boton) && boton.getBoundingClientRect().width < r.width / 2;
@@ -71,7 +72,7 @@
     return { el: fila, x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
 
-  // Misma secuencia de eventos que manda el navegador con un clic del mouse.
+  // Same event sequence the browser sends for a mouse click.
   function abrir(fila) {
     const { el, x, y } = puntoDeClic(fila);
     const base = {
@@ -95,23 +96,23 @@
   let ocupado = false;
 
   async function mover(paso) {
-    if (ocupado) return; // tecla dejada apretada: no encimar saltos
+    if (ocupado) return; // key held down: do not stack jumps
     ocupado = true;
     try {
       let lista = filas();
       if (!lista.length) {
-        reportar('no encontré la lista de chats (#pane-side sin filas)');
+        reportar('chat list not found (#pane-side has no rows)');
         return;
       }
       let i = indiceActual(lista);
       if (i < 0) {
-        // Ningún chat abierto todavía: empezamos por el primero.
+        // No chat open yet: start with the first one.
         abrir(lista[0]);
-        reportar(`filas=${lista.length} ninguno abierto -> abro el primero`);
+        reportar(`rows=${lista.length} none open -> opening the first one`);
         return;
       }
       if (!lista[i + paso]) {
-        // El vecino aún no está dibujado: centramos el actual para que aparezca.
+        // The neighbour is not rendered yet: centre the current one so it shows up.
         lista[i].scrollIntoView({ block: 'center' });
         await esperar(120);
         lista = filas();
@@ -119,7 +120,7 @@
       }
       const destino = i >= 0 ? lista[i + paso] : undefined;
       if (!destino) {
-        reportar(`filas=${lista.length} actual=${i}: ya estás en el ${paso > 0 ? 'último' : 'primero'}`);
+        reportar(`rows=${lista.length} current=${i}: already at the ${paso > 0 ? 'last' : 'first'} one`);
         return;
       }
       abrir(destino);
@@ -128,15 +129,15 @@
         const marcado =
           destino.getAttribute('aria-selected') === 'true' ||
           !!destino.querySelector('[aria-selected="true"]');
-        reportar(`filas=${lista.length} ${i} -> ${i + paso} whatsapp_lo_marcó_abierto=${marcado}`);
+        reportar(`rows=${lista.length} ${i} -> ${i + paso} whatsapp_marked_it_open=${marcado}`);
       }
     } finally {
       ocupado = false;
     }
   }
 
-  // Fase de captura en window: nos enteramos antes que WhatsApp y le
-  // quitamos la tecla para que no haga nada más con ella.
+  // Capture phase on window: we see the key before WhatsApp does and take
+  // it away so nothing else happens with it.
   window.addEventListener(
     'keydown',
     (e) => {

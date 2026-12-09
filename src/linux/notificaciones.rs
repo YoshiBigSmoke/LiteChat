@@ -1,12 +1,12 @@
-//! Notificaciones nativas de escritorio (dunst, mako, etc.).
+//! Native desktop notifications (dunst, mako, etc.).
 //!
-//! WhatsApp Web pide mostrar una notificación -> WebKitGTK la entrega aquí
-//! -> la mandamos por D-Bus a org.freedesktop.Notifications.
-//! Equivale al toast.rs de Windows:
-//! - clic (acción "default") -> se muestra la ventana y WhatsApp abre ese chat;
-//! - cuando lees el chat, WhatsApp cierra la notificación y aquí la quitamos.
+//! WhatsApp Web asks to show a notification -> WebKitGTK delivers it here
+//! -> we send it over D-Bus to org.freedesktop.Notifications.
+//! Equivalent to toast.rs on Windows:
+//! - click ("default" action) -> the window is shown and WhatsApp opens that chat;
+//! - when you read the chat, WhatsApp closes the notification and we remove it here.
 //!
-//! Por privacidad, el log nunca imprime el contenido de los mensajes.
+//! For privacy, the log never prints message contents.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -25,24 +25,24 @@ const RUTA: &str = "/org/freedesktop/Notifications";
 pub struct Notificador {
     bus: Option<gio::DBusConnection>,
     icono: String,
-    /// Notificaciones de WhatsApp en pantalla, por id de D-Bus.
+    /// WhatsApp notifications currently on screen, by D-Bus id.
     activas: Rc<RefCell<HashMap<u32, Notification>>>,
 }
 
 impl Notificador {
-    /// `al_clic` se ejecuta en el hilo de la UI cuando el usuario hace clic.
+    /// `al_clic` runs on the UI thread when the user clicks.
     pub fn nuevo(icono: &Path, al_clic: impl Fn() + 'static) -> Rc<Self> {
         let activas: Rc<RefCell<HashMap<u32, Notification>>> = Rc::default();
         let bus = match gio::bus_get_sync(gio::BusType::Session, None::<&gio::Cancellable>) {
             Ok(bus) => Some(bus),
             Err(e) => {
-                log!("sin bus D-Bus de sesión, las notificaciones usarán el modo de WebKit: {e}");
+                log!("no D-Bus session bus, notifications will fall back to WebKit's own: {e}");
                 None
             }
         };
 
         if let Some(bus) = &bus {
-            // Clic en la notificación.
+            // Click on the notification.
             let mapa = activas.clone();
             bus.signal_subscribe(
                 Some(DESTINO),
@@ -55,13 +55,13 @@ impl Notificador {
                     let Some((id, _accion)) = params.get::<(u32, String)>() else { return };
                     let notif = mapa.borrow_mut().remove(&id);
                     if let Some(notif) = notif {
-                        log!("clic en notificación #{id}: abriendo el chat");
+                        log!("click on notification #{id}: opening the chat");
                         al_clic();
                         notif.clicked();
                     }
                 },
             );
-            // El usuario la descartó o expiró: ya no hace falta guardarla.
+            // The user dismissed it or it expired: no need to keep it any longer.
             let mapa = activas.clone();
             bus.signal_subscribe(
                 Some(DESTINO),
@@ -81,8 +81,8 @@ impl Notificador {
         Rc::new(Self { bus, icono: icono.to_string_lossy().into_owned(), activas })
     }
 
-    /// Muestra una notificación de WhatsApp Web. Devuelve `false` si no se
-    /// pudo (entonces WebKit usa su propio mecanismo).
+    /// Shows a WhatsApp Web notification. Returns `false` if it could not
+    /// (WebKit then uses its own mechanism).
     pub fn mostrar_web(&self, notif: &Notification) -> bool {
         let Some(bus) = self.bus.clone() else { return false };
         let titulo = notif.title().map(|t| t.to_string()).unwrap_or_default();
@@ -92,15 +92,15 @@ impl Notificador {
         let notif = notif.clone();
         let bus_cerrar = bus.clone();
         self.notify(&bus, &titulo, &cuerpo, true, move |id| {
-            log!("notificación #{id} mostrada");
-            // Si WhatsApp la cierra (leíste el chat), la quitamos de la pantalla.
+            log!("notification #{id} shown");
+            // If WhatsApp closes it (you read the chat), we take it off the screen.
             notif.connect_closed(move |_| cerrar(&bus_cerrar, id));
             activas.borrow_mut().insert(id, notif);
         });
         true
     }
 
-    /// Notificación propia de LiteChat (por ejemplo, descarga terminada).
+    /// LiteChat's own notification (for example, a finished download).
     pub fn mostrar_simple(&self, titulo: &str, cuerpo: &str) {
         if let Some(bus) = &self.bus {
             self.notify(bus, titulo, cuerpo, false, |_| {});
@@ -115,11 +115,11 @@ impl Notificador {
         con_accion: bool,
         al_mostrar: impl FnOnce(u32) + 'static,
     ) {
-        // El cuerpo admite marcado (<b>, <a>...). Lo escapamos para que un
-        // mensaje de un contacto no pueda inyectar marcado en la notificación.
+        // The body accepts markup (<b>, <a>...). We escape it so a message
+        // from a contact cannot inject markup into the notification.
         let cuerpo = glib::markup_escape_text(cuerpo).to_string();
         let acciones: Vec<String> = if con_accion {
-            vec!["default".into(), "Abrir".into()]
+            vec!["default".into(), "Open".into()]
         } else {
             vec![]
         };
@@ -150,8 +150,8 @@ impl Notificador {
             None::<&gio::Cancellable>,
             move |res| match res.map(|v| v.get::<(u32,)>()) {
                 Ok(Some((id,))) => al_mostrar(id),
-                Ok(None) => log!("respuesta inesperada del servicio de notificaciones"),
-                Err(e) => log!("no se pudo mostrar la notificación: {e}"),
+                Ok(None) => log!("unexpected reply from the notification service"),
+                Err(e) => log!("could not show the notification: {e}"),
             },
         );
     }

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=LiteChat
+GenericName=WhatsApp Web
+Comment=Lightweight WhatsApp Web client
+Exec=litechat
+Icon=io.github.yoshibigsmoke.LiteChat
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=whatsapp;chat;messages;
+StartupWMClass=litechat
+SingleMainWindow=true

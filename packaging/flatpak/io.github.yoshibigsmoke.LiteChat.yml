@@ -1,0 +1,136 @@
+# LiteChat as a Flatpak, with working WhatsApp calls.
+#
+# The GNOME runtime ships WebKitGTK without WebRTC, so this builds its own
+# copy with ENABLE_WEB_RTC=ON plus GStreamer's webrtc plugin with the ICE
+# credentials patch (see scripts/linux-calls/). Both land in /app, which
+# Flatpak searches before the runtime, so nothing else is affected.
+#
+# Build and install locally (the WebKitGTK module takes about 2 hours):
+#   flatpak-builder --user --install --install-deps-from=flathub --force-clean \
+#     build packaging/flatpak/io.github.yoshibigsmoke.LiteChat.yml
+#
+# Known limits: no tray icon (closing the window quits), and the LiteChat
+# module downloads its crates while building, which Flathub does not allow.
+app-id: io.github.yoshibigsmoke.LiteChat
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: litechat
+
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio          # microphone and call audio
+  - --device=all                 # GPU and camera (video calls)
+  - --filesystem=xdg-download    # downloads go to ~/Downloads
+  - --talk-name=org.freedesktop.Notifications
+  # WhatsApp requires SharedArrayBuffer for calls; WebKitGTK only enables
+  # it through this JavaScriptCore option.
+  - --env=JSC_useSharedArrayBuffer=1
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /lib/cmake
+  - /share/man
+
+modules:
+  # Build tool WebKit needs; the SDK does not have it.
+  - name: unifdef
+    buildsystem: simple
+    build-commands:
+      # 2.12 uses "constexpr" as a variable name, a keyword since C23.
+      - make CFLAGS="-O2 -std=gnu17"
+      - make install prefix=/app
+    cleanup:
+      - '*'
+    sources:
+      - type: archive
+        url: https://dotat.at/prog/unifdef/unifdef-2.12.tar.xz
+        sha256: 43ce0f02ecdcdc723b2475575563ddb192e988c886d368260bc0a63aee3ac400
+
+  - name: webkitgtk
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DCMAKE_INSTALL_LIBDIR=lib         # /app/lib is on the loader path; /app/lib64 is not
+      - -DPORT=GTK
+      - -DUSE_GTK4=OFF
+      - -DENABLE_WEB_RTC=ON
+      - -DENABLE_MEDIA_STREAM=ON
+      - -DUSE_LIBRICE=OFF
+      - -DENABLE_MINIBROWSER=OFF
+      - -DENABLE_DOCUMENTATION=OFF
+      - -DENABLE_INTROSPECTION=OFF
+      - -DENABLE_WEBDRIVER=OFF
+      - -DENABLE_SPEECH_SYNTHESIS=OFF
+      - -DUSE_FLITE=OFF
+      - -DUSE_LIBBACKTRACE=OFF
+      - -DENABLE_BUBBLEWRAP_SANDBOX=OFF   # Flatpak is already the sandbox
+    # -fcf-protection=none: the JIT crashes with CET.
+    # -g0: with the runtime's default -g the debug sections of
+    # libwebkit2gtk exceed 4 GB and the link fails ("relocation truncated
+    # to fit"); it also makes the build several times faster.
+    build-options:
+      no-debuginfo: true
+      strip: true
+      cflags: -fcf-protection=none -g0
+      cxxflags: -fcf-protection=none -g0
+    sources:
+      - type: archive
+        url: https://webkitgtk.org/releases/webkitgtk-2.54.4.tar.xz
+        sha256: de57254e61b024d60f2a17455c7bcee50722a118f2b623afa0ad42ad1d2c0b6d
+
+  # Same plugin the runtime has, plus the one-condition patch. The version
+  # must match the runtime's GStreamer: update url/sha256 when it changes.
+  - name: gst-webrtc-plugin
+    buildsystem: simple
+    build-commands:
+      - |
+        set -e
+        have="$(pkg-config --modversion gstreamer-webrtc-1.0)"
+        [ "$have" = "1.28.6" ] || { echo "runtime GStreamer is $have, this module is for 1.28.6"; exit 1; }
+        printf '%s\n' \
+          '#define PACKAGE "gst-plugins-bad"' \
+          '#define VERSION "1.28.6"' \
+          '#define PACKAGE_VERSION "1.28.6"' \
+          '#define GST_LICENSE "LGPL"' \
+          '#define GST_PACKAGE_NAME "GStreamer Bad Plug-ins (LiteChat patch)"' \
+          '#define GST_PACKAGE_ORIGIN "https://github.com/YoshiBigSmoke/LiteChat"' \
+          '#define GETTEXT_PACKAGE "gst-plugins-bad-1.0"' > config.h
+        mods="gstreamer-base-1.0 gstreamer-sdp-1.0 gstreamer-app-1.0 gstreamer-webrtc-1.0 gstreamer-sctp-1.0 gstreamer-rtp-1.0 gio-2.0 gstreamer-webrtc-nice-1.0"
+        gcc -shared -fPIC -O2 -w -o libgstwebrtc.so ext/webrtc/*.c \
+          -DHAVE_CONFIG_H -DGST_USE_UNSTABLE_API -I. -Igst-libs \
+          $(pkg-config --cflags --libs $mods)
+        install -Dm755 libgstwebrtc.so /app/lib/gstreamer-1.0/libgstwebrtc.so
+    sources:
+      - type: archive
+        url: https://gstreamer.freedesktop.org/src/gst-plugins-bad/gst-plugins-bad-1.28.6.tar.xz
+        sha256: 6636f2c2289ceda52c4aba971338c81e2b5780d3381bd3673c1c116ec87587c3
+      - type: patch
+        path: ../../scripts/linux-calls/ice-credentials-base64.patch
+
+  - name: litechat
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      build-args:
+        - --share=network          # cargo downloads the crates pinned in Cargo.lock
+      env:
+        CARGO_HOME: /run/build/litechat/cargo
+    build-commands:
+      - cargo build --release --locked
+      - install -Dm755 target/release/litechat /app/bin/litechat
+      - install -Dm644 assets/litechat.png /app/share/icons/hicolor/256x256/apps/io.github.yoshibigsmoke.LiteChat.png
+      - install -Dm644 packaging/flatpak/io.github.yoshibigsmoke.LiteChat.desktop /app/share/applications/io.github.yoshibigsmoke.LiteChat.desktop
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - target
+          - .git

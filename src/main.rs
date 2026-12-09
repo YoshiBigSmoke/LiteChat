@@ -1,6 +1,6 @@
-// LiteChat: cliente ligero de escritorio para WhatsApp Web.
-// Windows usa WebView2 (código original en windows_app.rs);
-// Linux usa WebKitGTK (port en linux/).
+// LiteChat: lightweight desktop client for WhatsApp Web.
+// Windows uses WebView2 (original code in windows_app.rs);
+// Linux uses WebKitGTK (port in linux/).
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(windows)]

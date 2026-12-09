@@ -1,0 +1,117 @@
+# Builds what Linux needs for WhatsApp calls, so nobody has to compile
+# WebKitGTK (about 2 hours) on their own machine:
+#
+#   arch     -> litechat-webkit-webrtc-arch-x86_64.tar.zst
+#               WebKitGTK with WebRTC + patched GStreamer webrtc plugin,
+#               installed under /opt/litechat-webkit, plus the litechat binary
+#   flatpak  -> LiteChat.flatpak (any distro; bundles the same two pieces)
+#
+# Runs by hand (Actions > Linux calls > Run workflow) or when a tag
+# linux-v* is pushed; tags also publish the files in a GitHub release.
+# See README.linux.md, "Voice and video calls".
+name: Linux calls
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['linux-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 345
+    env:
+      LITECHAT_WEBKIT_PREFIX: /opt/litechat-webkit
+      LITECHAT_CALLS_DIR: /work
+    steps:
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git curl zstd clang lld cmake ninja gperf unifdef \
+            ruby ruby-stdlib python wayland-protocols glib2-devel \
+            gobject-introspection systemd webkit2gtk-4.1 gst-plugins-base \
+            gst-plugins-good gst-plugins-bad libnice rust \
+            libayatana-appindicator
+
+      - uses: actions/checkout@v4
+
+      - name: Build WebKitGTK with WebRTC
+        run: JOBS="$(nproc)" scripts/linux-calls/build-webkit.sh
+
+      - name: Build the patched GStreamer webrtc plugin
+        run: scripts/linux-calls/build-gstreamer-plugin.sh
+
+      - name: Build LiteChat
+        run: cargo build --release --locked
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          {
+            echo "webkitgtk $(pkg-config --modversion webkit2gtk-4.1) (system), bundled 2.54.4 with ENABLE_WEB_RTC=ON"
+            echo "gstreamer $(pkg-config --modversion gstreamer-webrtc-1.0) (the plugin only loads with this version)"
+            echo "commit    $GITHUB_SHA"
+            echo "built     $(date -u +%Y-%m-%d)"
+          } > /opt/litechat-webkit/VERSIONS.txt
+          tar -C / --zstd -cf dist/litechat-webkit-webrtc-arch-x86_64.tar.zst opt/litechat-webkit
+          install -m755 target/release/litechat dist/litechat-arch-x86_64
+          (cd dist && sha256sum * > SHA256SUMS-arch.txt && cat SHA256SUMS-arch.txt && ls -lh)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch
+          path: dist/*
+
+  flatpak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install flatpak-builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          # Ubuntu 24.04 blocks the unprivileged namespaces bubblewrap needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Build the Flatpak
+        run: |
+          flatpak-builder --user --install-deps-from=flathub --force-clean \
+            --disable-rofiles-fuse --repo=repo flatpak-build \
+            packaging/flatpak/io.github.yoshibigsmoke.LiteChat.yml
+
+      - name: Bundle
+        run: |
+          mkdir -p dist
+          flatpak build-bundle repo dist/LiteChat.flatpak io.github.yoshibigsmoke.LiteChat \
+            --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+          (cd dist && sha256sum * > SHA256SUMS-flatpak.txt && cat SHA256SUMS-flatpak.txt && ls -lh)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [arch, flatpak]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "LiteChat for Linux $GITHUB_REF_NAME" \
+            --notes "Linux builds with working WhatsApp voice calls. Install steps: README.linux.md, section \"Voice and video calls\"."

@@ -2,20 +2,20 @@
 Type=Application
 Name=LiteChat
 GenericName=WhatsApp Web
-Comment=Cliente ligero de WhatsApp Web
+Comment=Lightweight WhatsApp Web client
 Exec=@BIN@
 Icon=litechat
 Terminal=false
 Categories=Network;InstantMessaging;Chat;
-Keywords=whatsapp;chat;mensajes;
+Keywords=whatsapp;chat;messages;
 StartupWMClass=litechat
 SingleMainWindow=true
-Actions=Alternar;Salir;
+Actions=Toggle;Quit;
 
-[Desktop Action Alternar]
-Name=Mostrar / ocultar
-Exec=@BIN@ --alternar
+[Desktop Action Toggle]
+Name=Show / hide
+Exec=@BIN@ --toggle
 
-[Desktop Action Salir]
-Name=Salir de LiteChat
-Exec=@BIN@ --salir
+[Desktop Action Quit]
+Name=Quit LiteChat
+Exec=@BIN@ --quit
