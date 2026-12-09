@@ -40,10 +40,10 @@ LiteChat opens the **official WhatsApp Web** in a native window. It uses the Web
 - **Start with Windows** toggle in the tray menu. When started this way, it starts hidden in the tray.
 - Window size, position and maximized state are **remembered**.
 - **Clean right-click menu**: browser-only entries such as Back, Reload, Print and Save as are removed. Copy, paste and spell check stay.
-- **Appearance panel**: the round palette button on the left edge, or <kbd>Alt</kbd> + <kbd>T</kbd>.
+- **Appearance panel**: the palette button in the side bar, or <kbd>Alt</kbd> + <kbd>T</kbd>.
   - Themes (Midnight, Everforest, Nord, Dracula, Neon, Black, Sakura, Latte) and a custom accent colour.
   - A startup animation (Feather, Ripple, Curtain, or none).
-  - Fonts, short animations (messages, opening a chat, hover) and a privacy blur that hides chats until you point at them.
+  - A highlight on the open chat, fonts, short animations (messages, opening a chat, hover) and a privacy blur that hides chats until you point at them.
   - It only adds CSS on top of WhatsApp Web (`src/appearance.js`); it never reads chats. Choices are stored locally in the LiteChat profile.
 - Drag and drop files into chats.
 - External links open in your default browser.

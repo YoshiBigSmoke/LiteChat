@@ -50,8 +50,8 @@ const ICON_PNG: &[u8] = include_bytes!("../../assets/litechat.png");
 /// Vive en su propio archivo .js para leerlo y editarlo cómodo.
 const ATAJOS_JS: &str = include_str!("../atajos.js");
 
-/// Appearance panel: themes, startup animation, fonts (Alt+T or the round
-/// button on the left edge). Shared with Windows; see the top of the .js.
+/// Appearance panel: themes, startup animation, fonts (Alt+T or the palette
+/// button in the side bar). Shared with Windows; see the top of the .js.
 const APPEARANCE_JS: &str = include_str!("../appearance.js");
 
 /// Solo en modo diagnóstico: cada 5 s manda a la terminal un resumen del

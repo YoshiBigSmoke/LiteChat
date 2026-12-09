@@ -1,7 +1,7 @@
 // LiteChat appearance. Injected into web.whatsapp.com on load
 // (see APPEARANCE_JS in linux/mod.rs and windows_app.rs).
 //
-//   - a small round button on the left edge (or Alt + T) opens the panel
+//   - a palette button in WhatsApp's side bar (or Alt + T) opens the panel
 //   - themes: recolour WhatsApp by overriding its own colour variables
 //   - a startup animation, fonts, short animations, privacy blur
 //
@@ -30,8 +30,9 @@
     intro: 'feather',  // feather | ripple | curtain | none
     font: 'default',   // id from FONTS
     motion: true,      // short animations: messages, opening a chat, hover, press
+    highlight: true,   // mark the open chat in the list
     blur: false,       // blur chats until the mouse is over them
-    button: true,      // show the round button (Alt + T always works)
+    button: true,      // show the palette button (Alt + T always works)
   };
 
   function load() {
@@ -169,6 +170,29 @@
     return out;
   }
 
+  // WhatsApp also keeps its brand green in variables whose names change with
+  // every release (unread badges, counters, small icons). They are found by
+  // value instead: one pass over the page's stylesheets once it has loaded.
+  const BRAND_GREENS = new Set(['#21c063', '#1daa61', '#25d366', '#00a884', '#008069']);
+  let brandVars = [];
+  function findBrandVars() {
+    const names = new Set();
+    const walk = (rules) => {
+      for (const rule of rules) {
+        if (rule.style) {
+          for (const prop of rule.style) {
+            if (prop.startsWith('--') && BRAND_GREENS.has(rule.style.getPropertyValue(prop).trim().toLowerCase())) names.add(prop);
+          }
+        }
+        if (rule.cssRules) walk(rule.cssRules);
+      }
+    };
+    for (const s of document.styleSheets) {
+      try { walk(s.cssRules); } catch (_) { /* a sheet we may not read */ }
+    }
+    brandVars = [...names];
+  }
+
   const colour = (c, a) => (a >= 1 ? `rgb(${c.join(', ')})` : `rgba(${c.join(', ')}, ${a})`);
 
   // ------------------------------------------------------------- stylesheets
@@ -201,6 +225,10 @@
         css += `  ${name}: ${colour(c, a)} !important;\n  ${name}-RGB: ${c.join(', ')} !important;\n`;
       }
       css += '}\n';
+    }
+    const accent = settings.accent || t.accent;
+    if (accent && brandVars.length) {
+      css += `:root, body {\n${brandVars.map((name) => `  ${name}: ${accent} !important;\n`).join('')}}\n`;
     }
     if (t.bg) {
       // Older variables that some screens still use; they live on <body class="dark">.
@@ -237,10 +265,39 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   #main [role="row"] { animation: litechat-pop var(--litechat-message, .18s) cubic-bezier(.2, .8, .2, 1) backwards; }
+  /* Opening a chat: only the message list fades in, over the wallpaper. */
+  #main [data-scrolltracepolicy] { animation: litechat-pop .18s cubic-bezier(.2, .8, .2, 1) backwards; }
   #pane-side [role="row"] > [role="gridcell"] { transition: transform .16s cubic-bezier(.2, .8, .2, 1); }
   #pane-side [role="row"]:hover > [role="gridcell"] { transform: translateX(4px); }
   #app button { transition: transform .12s ease-out; }
   #app button:active { transform: scale(.9); }
+}\n`;
+    }
+    if (settings.highlight) {
+      // The open chat (WhatsApp marks it with aria-selected): an accent bar
+      // grows in on the left and a soft accent tint fades in behind its content. Both
+      // are pseudo-elements animated with transform/opacity only.
+      const open = '#pane-side [role="row"]:is([aria-selected="true"], :has([aria-selected="true"])) > [role="gridcell"]';
+      const cell = '#pane-side [role="row"] > [role="gridcell"]';
+      // isolation + z-index -1 keep the glow behind the photo and the text.
+      css += `${cell} { isolation: isolate; }
+${cell}::before, ${cell}::after {
+  content: ""; position: absolute; pointer-events: none; opacity: 0;
+}
+${cell}::before {
+  left: 3px; top: 20%; bottom: 20%; width: 4px; border-radius: 4px; z-index: 1;
+  background: var(--WDS-accent, #21c063); transform: scaleY(0);
+  transition: transform .26s cubic-bezier(.2, 1.3, .4, 1), opacity .16s ease;
+}
+${cell}::after {
+  inset: 2px 6px; border-radius: 12px; z-index: -1;
+  background: linear-gradient(90deg, rgba(var(--WDS-accent-RGB, 33, 192, 99), .16), rgba(var(--WDS-accent-RGB, 33, 192, 99), .03));
+  transition: opacity .26s ease;
+}
+${open}::before { opacity: 1; transform: scaleY(1); }
+${open}::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  ${cell}::before, ${cell}::after { transition: none; }
 }\n`;
     }
     if (settings.blur) {
@@ -299,16 +356,19 @@
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Round button on the left edge. */
+/* Button. It sits in WhatsApp's own side bar like one more of its icons
+   (placeLaunch() gives it left/top) and stays invisible until then. */
 .launch {
-  position: absolute; left: 14px; top: 50%; width: 36px; height: 36px; margin-top: -18px;
-  border-radius: 50%; display: grid; place-items: center; pointer-events: auto;
-  background: var(--raised); color: var(--text); opacity: .45;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, .25);
-  transition: opacity .2s, transform .2s cubic-bezier(.2, 1.4, .4, 1), background .2s, color .2s;
+  position: absolute; left: 12px; top: 0; width: 40px; height: 40px;
+  border-radius: 50%; display: grid; place-items: center; pointer-events: none;
+  color: var(--WDS-content-deemphasized, var(--muted)); opacity: 0; visibility: hidden;
+  transition: opacity .3s ease, transform .15s ease-out, background .15s, color .15s;
 }
-.launch:hover, .launch[aria-expanded="true"] { opacity: 1; transform: scale(1.1) rotate(20deg); background: var(--accent); color: var(--on); }
-.launch svg { width: 20px; height: 20px; fill: currentColor; }
+.launch.ready { opacity: 1; visibility: visible; pointer-events: auto; }
+.launch:hover { background: var(--WDS-surface-highlight, var(--hover)); }
+.launch:active { transform: scale(.9); }
+.launch[aria-expanded="true"] { background: var(--accent); color: var(--on); }
+.launch svg { width: 22px; height: 22px; fill: currentColor; }
 .launch[hidden] { display: none; }
 
 /* Panel. */
@@ -418,8 +478,82 @@ kbd { font: inherit; padding: 1px 6px; border-radius: 5px; background: var(--rai
         // A palette.
         el('path', { d: 'M12 3a9 9 0 1 0 0 18c1.100 0 2-.900 2-2 0-.500-.200-1-.500-1.300-.300-.400-.500-.800-.500-1.300 0-1.100.900-2 2-2h2.300A4.700 4.700 0 0 0 22 10.700C22 6.400 17.500 3 12 3zM6.500 12a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm3-4a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm5 0a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3zm3 4a1.500 1.500 0 1 1 0-3 1.500 1.500 0 0 1 0 3z' })));
       root.appendChild(ui.launch);
+      watchSideBar();
     }
     paintUi();
+  }
+
+  // WhatsApp's narrow bar of icons on the left edge, once it exists.
+  function sideBar() {
+    for (const bar of document.querySelectorAll('#app header')) {
+      const r = bar.getBoundingClientRect();
+      if (r.left < 8 && r.width > 0 && r.width <= 96 && r.height >= window.innerHeight * 0.6) return bar;
+    }
+    return null;
+  }
+
+  // Where the button goes: right under the top group of icons of that bar
+  // (the start of its biggest empty stretch), so it does not move when the
+  // window is resized. null while the bar or its icons are not drawn yet.
+  function launchSpot() {
+    const bar = sideBar();
+    if (!bar) return null;
+    const area = bar.getBoundingClientRect();
+    const icons = [...bar.querySelectorAll('button, [role="button"]')]
+      .map((b) => b.getBoundingClientRect())
+      .filter((r) => r.height > 0)
+      .sort((a, b) => a.top - b.top);
+    if (icons.length < 3) return null;
+    let top = area.top + 8, gap = 0, edge = area.top;
+    for (const r of [...icons, { top: area.bottom, bottom: area.bottom }]) {
+      if (r.top - edge > gap) { gap = r.top - edge; top = edge + 8; }
+      edge = Math.max(edge, r.bottom);
+    }
+    return { bar, left: Math.round(area.left + area.width / 2 - 20), top: Math.round(top) };
+  }
+
+  function placeLaunch() {
+    const spot = ui && ui.launch && launchSpot();
+    if (!spot) return null;
+    ui.launch.style.left = `${spot.left}px`;
+    ui.launch.style.top = `${spot.top}px`;
+    return spot;
+  }
+
+  // The button stays invisible until WhatsApp has drawn its side bar and the
+  // icons in it have stopped moving; only then is it placed and faded in.
+  // (On the login screen there is no bar: no button, Alt + T still works.)
+  function watchSideBar() {
+    const start = () => {
+      const wait = new MutationObserver(() => {
+        if (!document.getElementById('side')) return;
+        wait.disconnect();
+        // WhatsApp is drawing its interface: check a few times a second until
+        // the spot is the same twice in a row. Gives up after 15 s.
+        let last = '', tries = 0;
+        const check = setInterval(() => {
+          const spot = launchSpot();
+          const now = spot ? `${spot.left},${spot.top}` : '';
+          if (now && now === last) {
+            clearInterval(check);
+            placeLaunch();
+            ui.launch.classList.add('ready');
+            // The interface is up, so its stylesheets are too.
+            findBrandVars();
+            apply(false);
+            // From here on it only follows real changes of the bar or the window.
+            new ResizeObserver(placeLaunch).observe(spot.bar);
+            window.addEventListener('resize', placeLaunch);
+          } else if (++tries > 60) {
+            clearInterval(check);
+          }
+          last = now;
+        }, 250);
+      });
+      wait.observe(document.body, { childList: true, subtree: true });
+    };
+    if (document.body) start();
+    else document.addEventListener('DOMContentLoaded', start, { once: true });
   }
 
   // Pushes the current palette into the panel/intro and refreshes the button.
@@ -498,6 +632,7 @@ kbd { font: inherit; padding: 1px 6px; border-radius: 5px; background: var(--rai
         segment('font', FONTS),
         el('h3', { text: 'Extras' }),
         toggle('motion', 'Animations', 'Short and light: messages, opening a chat, hover'),
+        toggle('highlight', 'Highlight the open chat', 'An accent bar and glow mark where you are'),
         toggle('blur', 'Privacy blur', 'Chats stay blurred until you point at them'),
         toggle('button', 'Show this button', 'Alt + T opens this panel either way')),
       el('div', { class: 'foot' },
@@ -595,24 +730,23 @@ kbd { font: inherit; padding: 1px 6px; border-radius: 5px; background: var(--rai
       e.stopImmediatePropagation();
       togglePanel();
     }, true);
-    // Opening a chat (mouse, or the synthetic click of Alt + arrows): the
-    // conversation fades in once as a whole. Its messages must not also pop
-    // in one by one, so their animation lasts 0 s for a moment.
+    // Opening a chat (mouse, or the synthetic click of Alt + arrows).
     let settle = 0;
     window.addEventListener('click', (e) => {
-      if (!settings.motion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const list = document.querySelector('#pane-side');
       if (!list || !list.contains(e.target)) return;
+      // The message list fades in as a whole (see pageCss); its messages must
+      // not also pop in one by one, so their animation lasts 0 s for a moment.
       const root = document.documentElement;
       root.style.setProperty('--litechat-message', '0s');
       clearTimeout(settle);
       settle = setTimeout(() => root.style.removeProperty('--litechat-message'), 700);
+      // While WhatsApp swaps one chat for another, the area behind it shows
+      // for an instant. Paint it like the chat wallpaper instead of flat grey.
       requestAnimationFrame(() => {
         const chat = document.querySelector('#main');
-        if (chat && chat.animate) {
-          chat.animate(
-            [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
-            { duration: 180, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+        if (chat && chat.parentElement) {
+          chat.parentElement.style.backgroundColor = 'var(--WDS-systems-chat-background-wallpaper)';
         }
       });
     }, true);

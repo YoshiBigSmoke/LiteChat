@@ -47,8 +47,8 @@ msEdgeTranslate,msShoppingTrigger,msEdgeCollections,AutofillServerCommunication 
 /// Alt+Up / Alt+Down open the previous / next chat (script shared with Linux).
 const CHAT_SHORTCUTS_JS: &str = include_str!("atajos.js");
 
-/// Appearance panel: themes, startup animation, fonts (Alt+T or the round
-/// button on the left edge). Shared with Linux; see the top of the .js.
+/// Appearance panel: themes, startup animation, fonts (Alt+T or the palette
+/// button in the side bar). Shared with Linux; see the top of the .js.
 const APPEARANCE_JS: &str = include_str!("appearance.js");
 
 /// Clicking a WhatsApp notification brings the LiteChat window to the front.
