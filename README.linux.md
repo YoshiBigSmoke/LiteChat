@@ -5,7 +5,7 @@ Port de [LiteChat](https://github.com/Casellus/LiteChat) (Windows / WebView2) a 
 (`web.whatsapp.com`) en una ventana nativa. No usa librerías no oficiales de WhatsApp ni
 intercepta mensajes: es la misma web que abrirías en un navegador, con cifrado de extremo a extremo.
 
-Rama `linux` sobre el commit auditado `79e7a02` del repo original.
+Rama `linux` al día con la v0.2.2 del repo original (base auditada: `79e7a02`).
 
 ## Instalar
 
