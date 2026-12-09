@@ -1,6 +1,9 @@
 //! Ajustes de WebKitGTK: navegación, permisos, menú contextual.
 //! Equivale a platform.rs (permisos y menú) + is_internal() de Windows.
 
+use std::cell::Cell;
+use std::time::{Duration, Instant};
+
 use gtk::gio;
 use gtk::prelude::*;
 use webkit2gtk::{
@@ -8,7 +11,8 @@ use webkit2gtk::{
     NavigationPolicyDecisionExt, NotificationPermissionRequest, PermissionRequestExt,
     PolicyDecisionExt, PolicyDecisionType, SecurityOrigin, SettingsExt, URIRequestExt,
     UserMediaPermissionRequest,
-    UserMediaPermissionRequestExt, WebContextExt, WebView, WebViewExt,
+    UserMediaPermissionRequestExt, WebContextExt, WebProcessTerminationReason, WebView,
+    WebViewExt,
 };
 
 use super::log;
@@ -84,6 +88,30 @@ pub fn configurar(vista: &WebView, depuracion: bool) {
     politica_de_navegacion(vista);
     permisos(vista);
     menu_contextual(vista, depuracion);
+    recuperar_si_se_cae(vista);
+}
+
+/// Si el proceso web de WebKit se cae (pasa a veces con videos o descargas),
+/// la ventana se queda congelada o en blanco. Se recarga sola WhatsApp Web;
+/// como mucho una vez cada 15 s para no entrar en un ciclo de caídas.
+fn recuperar_si_se_cae(vista: &WebView) {
+    let ultima = Cell::new(None::<Instant>);
+    vista.connect_web_process_terminated(move |vista, razon| {
+        let motivo = match razon {
+            WebProcessTerminationReason::Crashed => "se cayó",
+            WebProcessTerminationReason::ExceededMemoryLimit => "pasó el límite de memoria",
+            WebProcessTerminationReason::TerminatedByApi => "lo cerró la app",
+            _ => "motivo desconocido",
+        };
+        let reciente = ultima.get().is_some_and(|t| t.elapsed() < Duration::from_secs(15));
+        if reciente {
+            log!("el proceso web terminó otra vez ({motivo}): no recargo (usa litechat --recargar)");
+            return;
+        }
+        log!("el proceso web terminó ({motivo}): recargando WhatsApp Web");
+        ultima.set(Some(Instant::now()));
+        vista.reload();
+    });
 }
 
 /// Solo WhatsApp se carga dentro; los enlaces externos se abren afuera.
