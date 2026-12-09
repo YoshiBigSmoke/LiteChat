@@ -31,7 +31,7 @@
     font: 'default',   // id from FONTS
     motion: true,      // short animations: messages, opening a chat, hover, press
     highlight: true,   // mark the open chat in the list
-    blur: false,       // blur chats until the mouse is over them
+    blur: false,       // hide chats until the mouse is over them
     button: true,      // show the palette button (Alt + T always works)
   };
 
@@ -301,12 +301,17 @@ ${open}::after { opacity: 1; }
 }\n`;
     }
     if (settings.blur) {
-      css += `#pane-side [role="row"] > [role="gridcell"], #main [role="row"] {
-  filter: blur(6px); transition: filter .15s ease;
+      // Privacy: chats are unreadable until the mouse is over them. No CSS
+      // filter on purpose: blur() costs one off-screen layer per row and made
+      // scrolling slow. Text is drawn as a soft smudge of itself instead
+      // (transparent letters + their shadow), photos and media are faded out;
+      // both are painted once, so scrolling stays as fast as without it.
+      const hidden = ':is(#pane-side [role="row"], #main [role="row"]):not(:hover)';
+      css += `${hidden} * {
+  color: transparent !important;
+  text-shadow: 0 0 9px rgba(var(--WDS-content-default-RGB, 128, 128, 128), .5) !important;
 }
-#pane-side [role="row"]:hover > [role="gridcell"], #main [role="row"]:hover {
-  filter: none;
-}\n`;
+${hidden} :is(img, video, canvas, picture, svg) { opacity: .06 !important; }\n`;
     }
     return css;
   }
@@ -633,7 +638,7 @@ kbd { font: inherit; padding: 1px 6px; border-radius: 5px; background: var(--rai
         el('h3', { text: 'Extras' }),
         toggle('motion', 'Animations', 'Short and light: messages, opening a chat, hover'),
         toggle('highlight', 'Highlight the open chat', 'An accent bar and glow mark where you are'),
-        toggle('blur', 'Privacy blur', 'Chats stay blurred until you point at them'),
+        toggle('blur', 'Privacy mode', 'Chats stay hidden until you point at them'),
         toggle('button', 'Show this button', 'Alt + T opens this panel either way')),
       el('div', { class: 'foot' },
         el('span', {}, el('kbd', { text: 'Alt' }), document.createTextNode(' + '), el('kbd', { text: 'T' })),
