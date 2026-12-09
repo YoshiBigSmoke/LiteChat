@@ -82,6 +82,11 @@ const DIAGNOSTICO_JS: &str = r#"(() => {
     const qr = !!document.querySelector('canvas');
     const sesion = !!document.querySelector('#pane-side');
     window.ipc.postMessage(`título="${document.title}" qr=${qr} sesión_iniciada=${sesion} permiso_notificaciones=${perm}`);
+    if (n === 0) {
+      // Lo que WhatsApp exige para llamadas (ver WAWebVoipGatingUtils).
+      const hay = (x) => typeof window[x] !== 'undefined';
+      window.ipc.postMessage(`llamadas: SharedArrayBuffer=${hay('SharedArrayBuffer')} Atomics=${hay('Atomics')} RTCPeerConnection=${hay('RTCPeerConnection')} crossOriginIsolated=${window.crossOriginIsolated} contexto_seguro=${window.isSecureContext} agente="${navigator.userAgent}"`);
+    }
     if (n === 0 && perm === 'granted') {
       new Notification('LiteChat', { body: 'Prueba: las notificaciones funcionan' });
     }
@@ -200,6 +205,10 @@ fn relanzar_con_webkit_alterno() {
         .args(std::env::args_os().skip(1))
         .env("LD_LIBRARY_PATH", ld)
         .env(WEBKIT_ACTIVO, &dir)
+        // WhatsApp exige SharedArrayBuffer para llamadas. WebKitGTK no lo
+        // activa ni en páginas aisladas (crossOriginIsolated), como sí hace
+        // Safari; se prende en el motor de JavaScript. Solo carga WhatsApp.
+        .env("JSC_useSharedArrayBuffer", "1")
         .exec(); // solo regresa si falló
     log!("no pude usar el WebKit alterno de {} ({error}): sigo con el del sistema", dir.display());
 }

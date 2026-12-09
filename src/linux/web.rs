@@ -17,10 +17,6 @@ use webkit2gtk::{
 
 use super::log;
 
-/// User agent de Chrome en Linux: solo se usa con el WebKit alterno (WebRTC).
-const AGENTE_CHROME: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 \
-(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
-
 /// Host de una URL ("https://web.whatsapp.com/x" -> "web.whatsapp.com").
 fn host(url: &str) -> &str {
     url.split("://")
@@ -71,20 +67,17 @@ pub fn configurar(vista: &WebView, depuracion: bool) {
         // Caché de "atrás/adelante": inútil en una app de una sola página.
         ajustes.set_enable_page_cache(false);
         ajustes.set_enable_developer_extras(depuracion);
-        // WebKit se presenta a WhatsApp como Safari de Mac, y ahí WhatsApp no
-        // ofrece llamadas. Con el WebKit alterno (que sí trae WebRTC) nos
-        // presentamos como Chrome en Linux. LITECHAT_USER_AGENT manda sobre todo.
-        match std::env::var("LITECHAT_USER_AGENT") {
-            Ok(agente) if !agente.trim().is_empty() => {
+        // Con el WebKit alterno no se cambia el user agent: WebKit ya se
+        // presenta a whatsapp.com como Safari, y WhatsApp admite llamadas ahí.
+        // LITECHAT_USER_AGENT queda solo para experimentar.
+        if let Ok(agente) = std::env::var("LITECHAT_USER_AGENT") {
+            if !agente.trim().is_empty() {
                 log!("user agent personalizado (LITECHAT_USER_AGENT)");
                 ajustes.set_user_agent(Some(agente.trim()));
             }
-            _ => {
-                if let Some(dir) = std::env::var_os(super::WEBKIT_ACTIVO) {
-                    log!("WebKit alterno con WebRTC: {}", dir.to_string_lossy());
-                    ajustes.set_user_agent(Some(AGENTE_CHROME));
-                }
-            }
+        }
+        if let Some(dir) = std::env::var_os(super::WEBKIT_ACTIVO) {
+            log!("WebKit alterno con WebRTC: {}", dir.to_string_lossy());
         }
     }
 
