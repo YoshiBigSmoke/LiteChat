@@ -76,6 +76,80 @@ const DIAGNOSTICO_JS: &str = r#"(() => {
     };
   }
 
+  // Llamadas: sigue cada conexión WebRTC paso a paso para ver dónde se
+  // atora. Solo estados y tipos; nunca direcciones IP, claves ni audio.
+  if (window.RTCPeerConnection) {
+    const rtc = (m) => window.ipc.postMessage(`webrtc: ${m}`);
+    const Original = window.RTCPeerConnection;
+    let cuenta = 0;
+    const lineas = (sdp) => (sdp || '').split('\n')
+      .filter((l) => l.startsWith('m=')).map((l) => l.trim().split(' ').slice(0, 3).join(' ')).join(' | ');
+    const tipo = (c) => {
+      const p = (c || '').split(' ');
+      const i = p.indexOf('typ');
+      return i > 0 ? `${p[i + 1]}/${(p[2] || '').toLowerCase()}` : 'fin';
+    };
+    // Forma de una credencial ICE sin revelarla: largo y qué símbolos trae
+    // fuera de los que permite el estándar (letras, dígitos, + y /).
+    const forma = (sdp, clave) => {
+      const m = (sdp || '').match(new RegExp(`a=${clave}:([^\\r\\n]+)`));
+      if (!m) return `${clave}=ausente`;
+      const raros = [...new Set(m[1].replace(/[A-Za-z0-9+/]/g, ''))].join('');
+      return `${clave}(largo=${m[1].length}, símbolos_fuera_de_norma="${raros}")`;
+    };
+    const vigilar = (id, nombre, promesa) => {
+      Promise.resolve(promesa).then(
+        () => rtc(`#${id} ${nombre} OK`),
+        (e) => rtc(`#${id} ${nombre} FALLÓ: ${e.name}: ${e.message}`));
+      return promesa;
+    };
+    window.RTCPeerConnection = function (config, ...resto) {
+      const id = ++cuenta;
+      const servidores = ((config && config.iceServers) || []).flatMap((s) => [].concat(s.urls || s.url || []))
+        .map((u) => u.split(':')[0] + (u.includes('transport=') ? '/' + u.split('transport=')[1] : ''));
+      rtc(`#${id} nueva conexión: servidores=[${servidores.join(',')}] política=${(config && config.iceTransportPolicy) || 'all'}`);
+      let pc;
+      try { pc = new Original(config, ...resto); }
+      catch (e) { rtc(`#${id} no se pudo crear: ${e.name}: ${e.message}`); throw e; }
+      pc.addEventListener('signalingstatechange', () => rtc(`#${id} señalización=${pc.signalingState}`));
+      pc.addEventListener('icegatheringstatechange', () => rtc(`#${id} recolección_ice=${pc.iceGatheringState}`));
+      pc.addEventListener('iceconnectionstatechange', () => rtc(`#${id} ice=${pc.iceConnectionState}`));
+      pc.addEventListener('connectionstatechange', () => rtc(`#${id} conexión=${pc.connectionState}`));
+      pc.addEventListener('icecandidate', (e) => rtc(`#${id} candidato local ${e.candidate ? tipo(e.candidate.candidate) : 'fin'}`));
+      pc.addEventListener('icecandidateerror', (e) => rtc(`#${id} error de candidato ${e.errorCode} ${e.errorText || ''}`));
+      pc.addEventListener('track', (e) => rtc(`#${id} pista remota ${e.track.kind}`));
+      const canal = (dc, quien) => {
+        rtc(`#${id} canal de datos ${quien} "${dc.label}" estado=${dc.readyState}`);
+        dc.addEventListener('open', () => rtc(`#${id} canal "${dc.label}" ABIERTO`));
+        dc.addEventListener('close', () => rtc(`#${id} canal "${dc.label}" cerrado`));
+        dc.addEventListener('error', (e) => rtc(`#${id} canal "${dc.label}" ERROR: ${e.error ? e.error.message : '?'}`));
+      };
+      pc.addEventListener('datachannel', (e) => canal(e.channel, 'remoto'));
+      const envolver = (nombre, extra) => {
+        const f = pc[nombre];
+        if (typeof f !== 'function') return;
+        pc[nombre] = function (...a) {
+          let r;
+          try { r = f.apply(pc, a); }
+          catch (e) { rtc(`#${id} ${nombre} lanzó ${e.name}: ${e.message}`); throw e; }
+          return extra ? extra(r, a) : r;
+        };
+      };
+      envolver('createDataChannel', (dc) => { canal(dc, 'local'); return dc; });
+      envolver('addTrack', (r, a) => { rtc(`#${id} addTrack ${a[0] && a[0].kind}`); return r; });
+      envolver('addTransceiver', (r, a) => { rtc(`#${id} addTransceiver ${typeof a[0] === 'string' ? a[0] : a[0] && a[0].kind}`); return r; });
+      envolver('createOffer', (p) => { Promise.resolve(p).then((d) => rtc(`#${id} oferta: ${lineas(d && d.sdp)}`), () => {}); return vigilar(id, 'createOffer', p); });
+      envolver('createAnswer', (p) => { Promise.resolve(p).then((d) => rtc(`#${id} respuesta: ${lineas(d && d.sdp)}`), () => {}); return vigilar(id, 'createAnswer', p); });
+      envolver('setLocalDescription', (p, a) => vigilar(id, `setLocalDescription(${a[0] ? a[0].type : 'implícita'})`, p));
+      envolver('setRemoteDescription', (p, a) => { rtc(`#${id} descripción remota ${a[0] && a[0].type}: ${lineas(a[0] && a[0].sdp)} ${forma(a[0] && a[0].sdp, 'ice-ufrag')} ${forma(a[0] && a[0].sdp, 'ice-pwd')}`); return vigilar(id, 'setRemoteDescription', p); });
+      envolver('addIceCandidate', (p, a) => vigilar(id, `addIceCandidate(${a[0] && a[0].candidate ? tipo(a[0].candidate) : 'fin'})`, p));
+      envolver('close', (r) => { rtc(`#${id} cerrada`); return r; });
+      return pc;
+    };
+    window.RTCPeerConnection.prototype = Original.prototype;
+    Object.setPrototypeOf(window.RTCPeerConnection, Original);
+  }
+
   let n = 0;
   const t = setInterval(() => {
     const perm = window.Notification ? Notification.permission : 'sin-api';
@@ -201,7 +275,23 @@ fn relanzar_con_webkit_alterno() {
         rutas.extend(std::env::split_paths(&previas));
     }
     let Ok(ld) = std::env::join_paths(rutas) else { return };
-    let error = std::process::Command::new(yo)
+    let mut orden = std::process::Command::new(yo);
+    // Plugins de GStreamer propios de la copia (ver README.linux.md): el de
+    // WebRTC parchado para aceptar las credenciales de WhatsApp. Van primero
+    // y con registro aparte, para no alterar el GStreamer de otros programas.
+    let plugins = dir.join("lib/gstreamer-1.0");
+    if plugins.is_dir() {
+        orden.env("GST_PLUGIN_PATH_1_0", &plugins);
+        let cache = std::env::var_os("XDG_CACHE_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")));
+        if let Some(cache) = cache {
+            let cache = cache.join("litechat");
+            let _ = std::fs::create_dir_all(&cache);
+            orden.env("GST_REGISTRY_1_0", cache.join("gstreamer-registro.bin"));
+        }
+    }
+    let error = orden
         .args(std::env::args_os().skip(1))
         .env("LD_LIBRARY_PATH", ld)
         .env(WEBKIT_ACTIVO, &dir)

@@ -64,6 +64,11 @@ pub fn configurar(vista: &WebView, depuracion: bool) {
         // Llamadas y notas de voz.
         ajustes.set_enable_webrtc(true);
         ajustes.set_enable_media_stream(true);
+        // WhatsApp abre la pantalla de la llamada (colgar, silenciar) en una
+        // ventana propia, y lo hace un momento después del clic; sin esto
+        // WebKit la bloquea como "popup". ventanas_de_llamada() sigue
+        // dejando pasar solo las de WhatsApp.
+        ajustes.set_javascript_can_open_windows_automatically(true);
         // Caché de "atrás/adelante": inútil en una app de una sola página.
         ajustes.set_enable_page_cache(false);
         ajustes.set_enable_developer_extras(depuracion);
@@ -116,6 +121,7 @@ fn ventanas_de_llamada(vista: &WebView, depuracion: bool) {
             .map(|u| u.to_string())
             .unwrap_or_default();
         if !es_whatsapp(abridor) || !(url.is_empty() || es_interna(&url)) {
+            log!("ventana nueva rechazada (no es de WhatsApp): {}", host(&url));
             if accion.is_user_gesture() && !url.is_empty() {
                 abrir_fuera(&url);
             }

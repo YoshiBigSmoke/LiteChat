@@ -1,0 +1,16 @@
+--- a/ext/webrtc/webrtcsdp.c
++++ b/ext/webrtc/webrtcsdp.c
+@@ -227,7 +227,12 @@
+     return FALSE;
+ 
+   for (guint i = 0; i < len; i++) {
+-    if (!g_ascii_isalnum (attr[i]) && attr[i] != '+' && attr[i] != '/')
++    /* LiteChat: WhatsApp usa como credenciales ICE tokens en base64 con
++     * relleno '='. El estándar (RFC 8839) no lo permite, pero Chrome y
++     * Safari lo aceptan, y el servidor de WhatsApp verifica el token tal
++     * cual, así que no se puede reescribir. */
++    if (!g_ascii_isalnum (attr[i]) && attr[i] != '+' && attr[i] != '/'
++        && attr[i] != '=' && attr[i] != '-' && attr[i] != '_')
+       return FALSE;
+   }
+   return TRUE;
