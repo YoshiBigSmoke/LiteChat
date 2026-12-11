@@ -42,8 +42,8 @@ A source install does not have calls until you add the two pieces described in
 | `litechat --quit` | quits completely |
 | `litechat --help` | every option |
 
-Inside the window, **Alt + ↓ / Alt + ↑** opens the next / previous chat in the list,
-no mouse needed.
+Inside the window, **Alt + ↓ / Alt + ↑** (or **Ctrl + Tab / Ctrl + Shift + Tab**) opens the
+next / previous chat in the list and **Alt + 1** goes back to the first chat, no mouse needed.
 
 The first time you scan the QR code with your phone; the session is kept in
 `~/.local/share/litechat` (a 0700 directory) and it will not ask again.
@@ -157,7 +157,7 @@ include the content of notifications.
 | `src/main.rs` | picks Windows or Linux at compile time |
 | `src/windows_app.rs` | the original Windows `main.rs` (no logic changes) |
 | `src/linux/mod.rs` | window, WebView, tray and event loop |
-| `src/atajos.js` | keyboard shortcuts (Alt+↑/↓) injected into WhatsApp Web (shared with Windows) |
+| `src/atajos.js` | keyboard shortcuts (Alt+↑/↓, Ctrl+Tab, Alt+1) injected into WhatsApp Web (shared with Windows) |
 | `src/appearance.js` | appearance panel: themes, fonts, startup animation (shared with Windows) |
 | `src/linux/web.rs` | navigation, permissions, call window and context menu for WebKitGTK (+ domain tests) |
 | `src/linux/notificaciones.rs` | notifications over D-Bus (`org.freedesktop.Notifications`) |

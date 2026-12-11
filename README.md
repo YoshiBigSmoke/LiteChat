@@ -64,7 +64,7 @@ How it works: WhatsApp Web paints itself with CSS colour variables, and a theme 
 ## Features
 
 - **QR code login with a persistent session**: you scan the code only once.
-- **Keyboard shortcuts**: <kbd>Alt</kbd> + <kbd>↓</kbd> / <kbd>Alt</kbd> + <kbd>↑</kbd> open the next / previous chat; <kbd>Alt</kbd> + <kbd>T</kbd> opens the appearance panel.
+- **Keyboard shortcuts**: <kbd>Alt</kbd> + <kbd>↓</kbd> / <kbd>Alt</kbd> + <kbd>↑</kbd> or <kbd>Ctrl</kbd> + <kbd>Tab</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Tab</kbd> open the next / previous chat; <kbd>Alt</kbd> + <kbd>1</kbd> goes back to the first chat; <kbd>Alt</kbd> + <kbd>T</kbd> opens the appearance panel.
 - **Native notifications**: Windows toasts on Windows; your notification daemon (dunst, mako, GNOME, KDE) on Linux. Clicking one opens LiteChat.
 - **Voice and video calls** and voice messages. On Linux, calls need an extra one-time step: see [Calls on Linux](#calls-on-linux).
 - **Tray icon** with a red dot for unread chats; closing the window hides it there and messages keep arriving.

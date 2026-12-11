@@ -1,8 +1,9 @@
 // LiteChat keyboard shortcuts. Injected into web.whatsapp.com on load
 // (see ATAJOS_JS in linux/mod.rs and CHAT_SHORTCUTS_JS in windows_app.rs).
 //
-//   Alt + ↓   opens the chat below in the list
-//   Alt + ↑   opens the chat above
+//   Alt + ↓  or  Ctrl + Tab           opens the chat below in the list
+//   Alt + ↑  or  Ctrl + Shift + Tab   opens the chat above
+//   Alt + 1                           goes back to the first chat
 //
 // It neither reads nor touches messages: it finds the rows of the chat list
 // and "clicks" the next one, just as you would with the mouse.
@@ -136,17 +137,70 @@
     }
   }
 
+  // The element that scrolls the chat list: #pane-side today, but look around
+  // the rows in case WhatsApp moves the scrolling somewhere else.
+  function contenedorDeScroll(panel) {
+    for (let el = filas()[0]; el && panel.contains(el); el = el.parentElement) {
+      if (el.scrollTop > 0) return el;
+    }
+    return panel;
+  }
+
+  // Back to the top of the list, then open the first chat.
+  async function primero() {
+    if (ocupado) return;
+    ocupado = true;
+    try {
+      const panel = document.querySelector('#pane-side');
+      if (!panel) {
+        reportar('chat list not found (no #pane-side)');
+        return;
+      }
+      contenedorDeScroll(panel).scrollTop = 0;
+      // Wait until WhatsApp has rendered the top rows: until then the rows we
+      // see are still the old ones, far below the top of the list.
+      for (let intentos = 0; intentos < 20; intentos++) {
+        await esperar(50);
+        const primera = filas()[0];
+        const r = primera && primera.getBoundingClientRect();
+        if (r && r.top < panel.getBoundingClientRect().top + r.height) {
+          abrir(primera);
+          reportar(`first chat opened after ${(intentos + 1) * 50} ms`);
+          return;
+        }
+      }
+      reportar('first chat: the top of the list never rendered');
+    } finally {
+      ocupado = false;
+    }
+  }
+
+  // Which shortcut is this key press, if any.
+  function atajo(e) {
+    if (e.metaKey || e.isComposing) return null;
+    if (e.altKey && !e.ctrlKey && !e.shiftKey) {
+      if (e.key === 'ArrowDown') return () => mover(1);
+      if (e.key === 'ArrowUp') return () => mover(-1);
+      if (e.key === '1' || e.code === 'Digit1') return primero;
+    }
+    // With Shift held, some engines (WebKitGTK) do not report the key as
+    // "Tab", so the physical key is checked too.
+    if (e.ctrlKey && !e.altKey && (e.key === 'Tab' || e.code === 'Tab')) {
+      return () => mover(e.shiftKey ? -1 : 1);
+    }
+    return null;
+  }
+
   // Capture phase on window: we see the key before WhatsApp does and take
-  // it away so nothing else happens with it.
+  // it away so nothing else happens with it. Every other key is left alone.
   window.addEventListener(
     'keydown',
     (e) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
-      const paso = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-      if (!paso) return;
+      const accion = atajo(e);
+      if (!accion) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      mover(paso);
+      accion();
     },
     true,
   );
